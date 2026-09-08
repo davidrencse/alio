@@ -1,0 +1,163 @@
+{
+  "schema_version": 1,
+  "project": "ALIO",
+  "active_milestone": "M4",
+  "target": {
+    "architecture": "Qwen3.5 9B",
+    "configured_context_tokens": 32768,
+    "workload": "agentic coding",
+    "primary": "macOS ARM64 Metal",
+    "secondary": "Windows/Linux NVIDIA CUDA"
+  },
+  "requirements": [
+    {
+      "id": "ALIO-001",
+      "milestone": "M0",
+      "criterion": "Discover actual host, memory and pressure, storage, devices, runtime versions, and local model representations. Use null for unavailable metrics.",
+      "verification": "V0-01"
+    },
+    {
+      "id": "ALIO-002",
+      "milestone": "M0",
+      "criterion": "Read local artifact metadata and verify text tokenization and generation on Metal, recording the exact artifact identity and context configured.",
+      "verification": "V0-02"
+    },
+    {
+      "id": "ALIO-003",
+      "milestone": "M0",
+      "criterion": "Capture repeated prompt and decode performance from unmodified llama.cpp with documented settings, warmups, resource admission, and pressure checks.",
+      "verification": "V0-03"
+    },
+    {
+      "id": "ALIO-004",
+      "milestone": "M0",
+      "criterion": "Keep machine-readable architecture, requirement, capability, status, and verification contracts with executable checks.",
+      "verification": "V0-04"
+    },
+    {
+      "id": "ALIO-101",
+      "milestone": "M1",
+      "criterion": "Execute and measure real requests through reusable hardware, model, llama.cpp, telemetry, and resource admission contracts.",
+      "verification": "V1-01"
+    },
+    {
+      "id": "ALIO-102",
+      "milestone": "M1",
+      "criterion": "Validate architecture-specific weight, attention, and recurrent memory estimates and support a reproducible workload and context benchmark matrix.",
+      "verification": "V1-02"
+    },
+    {
+      "id": "ALIO-201",
+      "milestone": "M2",
+      "criterion": "Validate model-specific cache identity, session isolation, lifecycle, reuse, restoration integrity, and eviction, including recurrent state. Persistence is opt-in.",
+      "verification": "V2-01"
+    },
+    {
+      "id": "ALIO-202",
+      "milestone": "M2",
+      "criterion": "Evaluate backend cache precision combinations and demonstrate a reproducible cache improvement against a tuned baseline with correctness evidence.",
+      "verification": "V2-02"
+    },
+    {
+      "id": "ALIO-301",
+      "milestone": "M3",
+      "criterion": "Classify bottlenecks using measurements, run bounded compatible trials, select a profile-constrained configuration, and verify hysteresis and rollback.",
+      "verification": "V3-01"
+    },
+    {
+      "id": "ALIO-302",
+      "milestone": "M3",
+      "criterion": "Expose throughput, latency, context, memory, quality, balanced, and custom profiles; balanced prioritizes correctness and stability.",
+      "verification": "V3-02"
+    },
+    {
+      "id": "ALIO-401",
+      "milestone": "M4",
+      "criterion": "Evaluate speculation, cache compression and lossy retention, mixed precision, chunked prefill, batching, and attention kernels using correctness and performance gates.",
+      "verification": "V4-01"
+    },
+    {
+      "id": "ALIO-501",
+      "milestone": "M5",
+      "criterion": "Measure Metal and unified-memory bottlenecks, evaluate MLX-LM and demonstrate reproducible Apple Silicon gains."
+    },
+    {
+      "id": "ALIO-601",
+      "milestone": "M6",
+      "criterion": "Provide authenticated opt-in remote and localhost-default OpenAI-compatible inference with sessions, streaming, cancellation, timeouts, metrics, health, and optimization status."
+    },
+    {
+      "id": "ALIO-602",
+      "milestone": "M6",
+      "criterion": "Verify bounded resource use, security isolation, recovery, graceful shutdown, long-running stability, and reproducible installation."
+    },
+    {
+      "id": "ALIO-701",
+      "milestone": "M7",
+      "criterion": "Verify CUDA and discrete-memory scheduling with the same control plane on NVIDIA hardware."
+    },
+    {
+      "id": "ALIO-603",
+      "milestone": "M6",
+      "criterion": "Provide an authenticated loopback terminal client with bounded streaming, in-memory conversations, explicit thinking selection, cancellation, and no persistent prompt or answer logs. Reject empty or truncated answers. Verify synthetic coding outputs by AST, same-session exact-prefix reuse, growing conversations, cross-session isolation, and post-cancellation recovery."
+    },
+    {
+      "id": "ALIO-604",
+      "milestone": "M6",
+      "criterion": "Integrate the authenticated ALIO endpoint as an OpenCode local provider with session isolation and bounded request admission. Provide an alio launcher for native OpenCode sessions, resume, new/reset/clear, model listing, and fallback terminal access. Validate actual model answers and a disposable-file read/edit task before changing the default."
+    }
+  ],
+  "research_backlog": [
+    "PagedAttention",
+    "RadixAttention",
+    "FlashAttention",
+    "KIVI",
+    "KVQuant",
+    "H2O",
+    "StreamingLLM",
+    "SnapKV",
+    "PyramidKV",
+    "speculative decoding",
+    "prompt lookup",
+    "continuous batching",
+    "chunked prefill",
+    "mixed precision",
+    "hardware-aware autotuning",
+    "llama.cpp",
+    "MLX-LM",
+    "vLLM",
+    "SGLang",
+    "LMCache",
+    "TensorRT-LLM"
+  ],
+  "experimental_targets": {
+    "decode_gain_initial": 0.2,
+    "decode_gain_stretch": 1.0,
+    "repeated_prompt_gain_range": [
+      0.5,
+      0.9
+    ],
+    "cache_memory_reduction_range": [
+      0.5,
+      0.75
+    ],
+    "context_capacity_multiplier_range": [
+      2,
+      4
+    ],
+    "agentic_speed_multiplier_range": [
+      1.5,
+      3
+    ]
+  },
+  "candidate_context_lengths": [
+    1024,
+    4096,
+    8192,
+    16384,
+    32768,
+    65536,
+    131072,
+    262144
+  ]
+}
