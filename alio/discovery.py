@@ -14,3 +14,7 @@ from typing import Any
 MIB = 1 << 20
 
 
+def now() -> str:
+    return datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+
