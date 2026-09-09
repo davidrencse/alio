@@ -29,3 +29,8 @@ def capture(*argv: str, timeout: int = 8, include_stderr: bool = False) -> str:
     return result.stdout + result.stderr if include_stderr else result.stdout
 
 
+def process_environment() -> dict[str, str]:
+    return {"PATH": os.defpath + ":/opt/homebrew/bin:/usr/local/bin",
+            "HOME": str(Path.home()), "LC_ALL": "C"}
+
+
