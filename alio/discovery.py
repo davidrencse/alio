@@ -18,3 +18,14 @@ def now() -> str:
     return datetime.datetime.now(datetime.timezone.utc).isoformat()
 
 
+def capture(*argv: str, timeout: int = 8, include_stderr: bool = False) -> str:
+    executable = shutil.which(argv[0])
+    if executable is None:
+        raise OSError(f"Missing executable: {argv[0]}")
+    result = subprocess.run([executable, *argv[1:]], capture_output=True,
+                            text=True, timeout=timeout, env=process_environment())
+    if result.returncode:
+        raise OSError(f"{Path(argv[0]).name} exited with status {result.returncode}")
+    return result.stdout + result.stderr if include_stderr else result.stdout
+
+
