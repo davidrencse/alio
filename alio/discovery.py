@@ -1,0 +1,36 @@
+from __future__ import annotations
+
+import datetime
+import importlib.util
+import json
+import os
+import platform
+import re
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any
+
+MIB = 1 << 20
+
+
+def now() -> str:
+    return datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+
+def capture(*argv: str, timeout: int = 8, include_stderr: bool = False) -> str:
+    executable = shutil.which(argv[0])
+    if executable is None:
+        raise OSError(f"Missing executable: {argv[0]}")
+    result = subprocess.run([executable, *argv[1:]], capture_output=True,
+                            text=True, timeout=timeout, env=process_environment())
+    if result.returncode:
+        raise OSError(f"{Path(argv[0]).name} exited with status {result.returncode}")
+    return result.stdout + result.stderr if include_stderr else result.stdout
+
+
+def process_environment() -> dict[str, str]:
+    return {"PATH": os.defpath + ":/opt/homebrew/bin:/usr/local/bin",
+            "HOME": str(Path.home()), "LC_ALL": "C"}
+
+
