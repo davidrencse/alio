@@ -41,3 +41,8 @@ def probe(*argv: str, timeout: int = 8, include_stderr: bool = False) -> str | N
         return None
 
 
+def sysctl(name: str) -> str | None:
+    output = probe("/usr/sbin/sysctl", "-n", name)
+    return output.strip() if output is not None else None
+
+
