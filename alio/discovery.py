@@ -34,3 +34,10 @@ def process_environment() -> dict[str, str]:
             "HOME": str(Path.home()), "LC_ALL": "C"}
 
 
+def probe(*argv: str, timeout: int = 8, include_stderr: bool = False) -> str | None:
+    try:
+        return capture(*argv, timeout=timeout, include_stderr=include_stderr)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
