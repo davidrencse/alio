@@ -46,3 +46,7 @@ def sysctl(name: str) -> str | None:
     return output.strip() if output is not None else None
 
 
+def integer(value: str | None) -> int | None:
+    return int(value) if value is not None and value.isdecimal() else None
+
+
