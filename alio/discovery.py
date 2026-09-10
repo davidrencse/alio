@@ -50,3 +50,8 @@ def integer(value: str | None) -> int | None:
     return int(value) if value is not None and value.isdecimal() else None
 
 
+def observed(pattern: str, content: str | None) -> int | None:
+    match = re.search(pattern, content or "", re.M)
+    return int(match[1]) if match else None
+
+
