@@ -34,3 +34,24 @@ def process_environment() -> dict[str, str]:
             "HOME": str(Path.home()), "LC_ALL": "C"}
 
 
+def probe(*argv: str, timeout: int = 8, include_stderr: bool = False) -> str | None:
+    try:
+        return capture(*argv, timeout=timeout, include_stderr=include_stderr)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def sysctl(name: str) -> str | None:
+    output = probe("/usr/sbin/sysctl", "-n", name)
+    return output.strip() if output is not None else None
+
+
+def integer(value: str | None) -> int | None:
+    return int(value) if value is not None and value.isdecimal() else None
+
+
+def observed(pattern: str, content: str | None) -> int | None:
+    match = re.search(pattern, content or "", re.M)
+    return int(match[1]) if match else None
+
+
