@@ -55,3 +55,15 @@ def observed(pattern: str, content: str | None) -> int | None:
     return int(match[1]) if match else None
 
 
+def pressure() -> dict[str, int | None]:
+    vm_stats = probe("/usr/bin/vm_stat")
+    return {
+        "darwin_pressure_level": integer(sysctl("kern.memorystatus_vm_pressure_level")),
+        "swapouts_pages": observed(r"^Swapouts:\s+(\d+)\.", vm_stats),
+        "swapins_pages": observed(r"^Swapins:\s+(\d+)\.", vm_stats),
+        "vm_page_bytes": observed(r"page size of (\d+) bytes", vm_stats),
+        "wired_pages": observed(r"^Pages wired down:\s+(\d+)\.", vm_stats),
+        "compressor_pages": observed(r"^Pages occupied by compressor:\s+(\d+)\.", vm_stats),
+    }
+
+
