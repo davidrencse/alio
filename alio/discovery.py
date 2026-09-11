@@ -67,3 +67,12 @@ def pressure() -> dict[str, int | None]:
     }
 
 
+def thermal() -> dict[str, Any]:
+    output = probe("/usr/bin/pmset", "-g", "therm")
+    return {"source": "pmset -g therm", "thermal_warning_level": observed(
+        r"(?:Thermal warning level|Thermal_Level)\s*[:=]\s*(\d+)", output),
+        "cpu_speed_limit_percent": observed(r"CPU_Speed_Limit\s*=\s*(\d+)", output),
+        "no_thermal_warning_recorded": ("No thermal warning level has been recorded" in output
+                                        if output is not None else None)}
+
+
