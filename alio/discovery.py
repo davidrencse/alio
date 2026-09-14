@@ -86,3 +86,16 @@ def runtime_version(name: str) -> dict[str, Any] | None:
     return {"version": "\n".join(lines) or None}
 
 
+def devices(output: str | None) -> list[dict[str, Any]]:
+    found = []
+    for match in re.finditer(r"^\s+(\S+): (.+) \((\d+) MiB, (\d+) MiB free\)$", output or "", re.M):
+        name, description, capacity, free = match.groups()
+        metal = name.startswith("MTL")
+        found.append({"id": name, "name": description, "api": "Metal" if metal else name,
+                      "memory_kind": "unified" if metal and platform.machine() == "arm64"
+                      and platform.system() == "Darwin" else None,
+                      "reported_capacity_mib": int(capacity), "reported_free_mib": int(free),
+                      "source": "llama-server --list-devices"})
+    return found
+
+
