@@ -55,3 +55,47 @@ def observed(pattern: str, content: str | None) -> int | None:
     return int(match[1]) if match else None
 
 
+def pressure() -> dict[str, int | None]:
+    vm_stats = probe("/usr/bin/vm_stat")
+    return {
+        "darwin_pressure_level": integer(sysctl("kern.memorystatus_vm_pressure_level")),
+        "swapouts_pages": observed(r"^Swapouts:\s+(\d+)\.", vm_stats),
+        "swapins_pages": observed(r"^Swapins:\s+(\d+)\.", vm_stats),
+        "vm_page_bytes": observed(r"page size of (\d+) bytes", vm_stats),
+        "wired_pages": observed(r"^Pages wired down:\s+(\d+)\.", vm_stats),
+        "compressor_pages": observed(r"^Pages occupied by compressor:\s+(\d+)\.", vm_stats),
+    }
+
+
+def thermal() -> dict[str, Any]:
+    output = probe("/usr/bin/pmset", "-g", "therm")
+    return {"source": "pmset -g therm", "thermal_warning_level": observed(
+        r"(?:Thermal warning level|Thermal_Level)\s*[:=]\s*(\d+)", output),
+        "cpu_speed_limit_percent": observed(r"CPU_Speed_Limit\s*=\s*(\d+)", output),
+        "no_thermal_warning_recorded": ("No thermal warning level has been recorded" in output
+                                        if output is not None else None)}
+
+
+def runtime_version(name: str) -> dict[str, Any] | None:
+    path = shutil.which(name)
+    if path is None:
+        return None
+    output = probe(path, "--version", include_stderr=True)
+    lines = [line for line in (output or "").splitlines()
+             if line.startswith(("version:", "built with ", "ollama version is "))]
+    return {"version": "\n".join(lines) or None}
+
+
+def devices(output: str | None) -> list[dict[str, Any]]:
+    found = []
+    for match in re.finditer(r"^\s+(\S+): (.+) \((\d+) MiB, (\d+) MiB free\)$", output or "", re.M):
+        name, description, capacity, free = match.groups()
+        metal = name.startswith("MTL")
+        found.append({"id": name, "name": description, "api": "Metal" if metal else name,
+                      "memory_kind": "unified" if metal and platform.machine() == "arm64"
+                      and platform.system() == "Darwin" else None,
+                      "reported_capacity_mib": int(capacity), "reported_free_mib": int(free),
+                      "source": "llama-server --list-devices"})
+    return found
+
+
