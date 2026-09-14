@@ -76,3 +76,13 @@ def thermal() -> dict[str, Any]:
                                         if output is not None else None)}
 
 
+def runtime_version(name: str) -> dict[str, Any] | None:
+    path = shutil.which(name)
+    if path is None:
+        return None
+    output = probe(path, "--version", include_stderr=True)
+    lines = [line for line in (output or "").splitlines()
+             if line.startswith(("version:", "built with ", "ollama version is "))]
+    return {"version": "\n".join(lines) or None}
+
+
