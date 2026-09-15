@@ -99,3 +99,36 @@ def devices(output: str | None) -> list[dict[str, Any]]:
     return found
 
 
+def host(server: str = "llama-server") -> dict[str, Any]:
+    darwin = platform.system() == "Darwin"
+    levels = []
+    if darwin:
+        for index in range(min(integer(sysctl("hw.nperflevels")) or 0, 32)):
+            levels.append({"name": sysctl(f"hw.perflevel{index}.name"),
+                           "physical_cores": integer(sysctl(f"hw.perflevel{index}.physicalcpu"))})
+    display_output = probe("/usr/sbin/system_profiler", "-json", "SPDisplaysDataType") if darwin else None
+    displays = json.loads(display_output).get("SPDisplaysDataType", []) if display_output else []
+    storage = shutil.disk_usage(Path.cwd())
+    pressure_text = probe("/usr/bin/memory_pressure", "-Q") if darwin else None
+    return {
+        "observed_at_utc": now(), "os": platform.system(),
+        "os_version": platform.mac_ver()[0] if darwin else platform.release(),
+        "machine": sysctl("hw.model") if darwin else None, "cpu_architecture": platform.machine(),
+        "cpu_name": sysctl("machdep.cpu.brand_string") if darwin else None,
+        "physical_cores": integer(sysctl("hw.physicalcpu")) if darwin else None,
+        "logical_cpus": os.cpu_count(), "cpu_core_groups": levels,
+        "physical_memory_bytes": integer(sysctl("hw.memsize")) if darwin else None,
+        "storage": {"volume_bytes": storage.total, "available_bytes": storage.free},
+        "devices": devices(probe(server, "--list-devices", timeout=20)),
+        "graphics": [{"chipset": item.get("sppci_model"),
+                      "gpu_cores": integer(str(item.get("sppci_cores"))),
+                      "metal_family_id": item.get("spdisplays_mtlgpufamilysupport")}
+                     for item in displays],
+        "system_memory_free_percent": observed(r"System-wide memory free percentage: (\d+)%", pressure_text),
+        "memory_pressure": pressure() if darwin else None,
+        "thermal": thermal() if darwin else None,
+        "available_ram_bytes": None, "memory_bandwidth_bytes_s": None,
+        "cpu_utilization": None, "gpu_utilization": None, "energy_joules": None,
+    }
+
+
