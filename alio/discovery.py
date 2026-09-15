@@ -132,3 +132,14 @@ def host(server: str = "llama-server") -> dict[str, Any]:
     }
 
 
+def bounded_json(path: Path) -> dict[str, Any]:
+    with path.open("rb") as stream:
+        content = stream.read((2 << 20) + 1)
+    if len(content) > 2 << 20:
+        raise ValueError("Model manifest exceeds size limit")
+    value = json.loads(content)
+    if not isinstance(value, dict):
+        raise ValueError("Model manifest must be an object")
+    return value
+
+
