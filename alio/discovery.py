@@ -143,3 +143,39 @@ def bounded_json(path: Path) -> dict[str, Any]:
     return value
 
 
+def ollama_models(root: Path) -> list[dict[str, Any]]:
+    manifests = root / "manifests"
+    records = []
+    for path in sorted(manifests.glob("*/*/*/*")):
+        if not path.is_file() or not path.resolve().is_relative_to(manifests.resolve()):
+            continue
+        manifest = bounded_json(path)
+        layers = manifest.get("layers")
+        if not isinstance(layers, list) or len(layers) > 10_000:
+            raise ValueError("Invalid model manifest layers")
+        entry: dict[str, Any] = {"tag": str(path.relative_to(manifests)), "layer_count": len(layers),
+                                 "present_layer_count": 0, "present_layer_bytes": 0, "gguf": []}
+        for layer in layers:
+            if not isinstance(layer, dict) or not isinstance(layer.get("digest"), str):
+                raise ValueError("Invalid model manifest layer")
+            match = re.fullmatch(r"sha256:([0-9a-f]{64})", layer["digest"])
+            if not match:
+                raise ValueError("Invalid model manifest digest")
+            blob = root / "blobs" / ("sha256-" + match[1])
+            if blob.is_symlink() or not blob.is_file() or blob.stat().st_size != layer.get("size"):
+                continue
+            entry["present_layer_count"] += 1
+            entry["present_layer_bytes"] += layer["size"]
+            if layer.get("mediaType") == "application/vnd.ollama.image.model":
+                with blob.open("rb") as stream:
+                    if stream.read(4) == b"GGUF":
+                        entry["gguf"].append({"sha256": match[1], "blob": blob.name,
+                                              "bytes": layer["size"]})
+        entry["representation"] = ("Ollama GGUF" if entry["gguf"] else
+                                   "Ollama tensor package" if any(
+                                       layer.get("mediaType") == "application/vnd.ollama.image.tensor"
+                                       for layer in layers) else "unclassified")
+        records.append(entry)
+    return records
+
+
