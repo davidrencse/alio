@@ -183,3 +183,22 @@ def model_root() -> Path:
     return Path(os.environ.get("OLLAMA_MODELS", Path.home() / ".ollama" / "models")).expanduser()
 
 
+def discover(server: str) -> dict[str, Any]:
+    local_roots = [Path.cwd() / "models", Path.home() / "Models",
+                   Path.home() / ".cache" / "llama.cpp", Path.home() / ".lmstudio" / "models",
+                   Path(os.environ.get("HF_HUB_CACHE", Path(os.environ.get(
+                       "HF_HOME", Path.home() / ".cache" / "huggingface")) / "hub"))]
+    formats = {".gguf": [], ".safetensors": []}
+    for directory in local_roots:
+        if directory.is_dir():
+            for path in sorted(directory.rglob("*")):
+                if path.suffix in formats and path.is_file():
+                    formats[path.suffix].append({"name": str(path.relative_to(directory)),
+                                                  "bytes": path.stat().st_size})
+    runtimes = {name: runtime_version(name) for name in (server, "llama-bench", "ollama")}
+    runtimes.update({name: {"importable": importlib.util.find_spec(name) is not None}
+                     for name in ("mlx", "mlx_lm")})
+    return {"schema_version": 1, "hardware": host(server), "runtimes": runtimes,
+            "models": {"ollama": ollama_models(model_root()), "standalone_by_extension": formats,
+                       "standalone_roots_checked": [str(path).replace(str(Path.home()), "~", 1)
+                                                    for path in local_roots]}}
