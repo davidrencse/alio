@@ -179,3 +179,7 @@ def ollama_models(root: Path) -> list[dict[str, Any]]:
     return records
 
 
+def model_root() -> Path:
+    return Path(os.environ.get("OLLAMA_MODELS", Path.home() / ".ollama" / "models")).expanduser()
+
+
