@@ -99,3 +99,106 @@ def devices(output: str | None) -> list[dict[str, Any]]:
     return found
 
 
+def host(server: str = "llama-server") -> dict[str, Any]:
+    darwin = platform.system() == "Darwin"
+    levels = []
+    if darwin:
+        for index in range(min(integer(sysctl("hw.nperflevels")) or 0, 32)):
+            levels.append({"name": sysctl(f"hw.perflevel{index}.name"),
+                           "physical_cores": integer(sysctl(f"hw.perflevel{index}.physicalcpu"))})
+    display_output = probe("/usr/sbin/system_profiler", "-json", "SPDisplaysDataType") if darwin else None
+    displays = json.loads(display_output).get("SPDisplaysDataType", []) if display_output else []
+    storage = shutil.disk_usage(Path.cwd())
+    pressure_text = probe("/usr/bin/memory_pressure", "-Q") if darwin else None
+    return {
+        "observed_at_utc": now(), "os": platform.system(),
+        "os_version": platform.mac_ver()[0] if darwin else platform.release(),
+        "machine": sysctl("hw.model") if darwin else None, "cpu_architecture": platform.machine(),
+        "cpu_name": sysctl("machdep.cpu.brand_string") if darwin else None,
+        "physical_cores": integer(sysctl("hw.physicalcpu")) if darwin else None,
+        "logical_cpus": os.cpu_count(), "cpu_core_groups": levels,
+        "physical_memory_bytes": integer(sysctl("hw.memsize")) if darwin else None,
+        "storage": {"volume_bytes": storage.total, "available_bytes": storage.free},
+        "devices": devices(probe(server, "--list-devices", timeout=20)),
+        "graphics": [{"chipset": item.get("sppci_model"),
+                      "gpu_cores": integer(str(item.get("sppci_cores"))),
+                      "metal_family_id": item.get("spdisplays_mtlgpufamilysupport")}
+                     for item in displays],
+        "system_memory_free_percent": observed(r"System-wide memory free percentage: (\d+)%", pressure_text),
+        "memory_pressure": pressure() if darwin else None,
+        "thermal": thermal() if darwin else None,
+        "available_ram_bytes": None, "memory_bandwidth_bytes_s": None,
+        "cpu_utilization": None, "gpu_utilization": None, "energy_joules": None,
+    }
+
+
+def bounded_json(path: Path) -> dict[str, Any]:
+    with path.open("rb") as stream:
+        content = stream.read((2 << 20) + 1)
+    if len(content) > 2 << 20:
+        raise ValueError("Model manifest exceeds size limit")
+    value = json.loads(content)
+    if not isinstance(value, dict):
+        raise ValueError("Model manifest must be an object")
+    return value
+
+
+def ollama_models(root: Path) -> list[dict[str, Any]]:
+    manifests = root / "manifests"
+    records = []
+    for path in sorted(manifests.glob("*/*/*/*")):
+        if not path.is_file() or not path.resolve().is_relative_to(manifests.resolve()):
+            continue
+        manifest = bounded_json(path)
+        layers = manifest.get("layers")
+        if not isinstance(layers, list) or len(layers) > 10_000:
+            raise ValueError("Invalid model manifest layers")
+        entry: dict[str, Any] = {"tag": str(path.relative_to(manifests)), "layer_count": len(layers),
+                                 "present_layer_count": 0, "present_layer_bytes": 0, "gguf": []}
+        for layer in layers:
+            if not isinstance(layer, dict) or not isinstance(layer.get("digest"), str):
+                raise ValueError("Invalid model manifest layer")
+            match = re.fullmatch(r"sha256:([0-9a-f]{64})", layer["digest"])
+            if not match:
+                raise ValueError("Invalid model manifest digest")
+            blob = root / "blobs" / ("sha256-" + match[1])
+            if blob.is_symlink() or not blob.is_file() or blob.stat().st_size != layer.get("size"):
+                continue
+            entry["present_layer_count"] += 1
+            entry["present_layer_bytes"] += layer["size"]
+            if layer.get("mediaType") == "application/vnd.ollama.image.model":
+                with blob.open("rb") as stream:
+                    if stream.read(4) == b"GGUF":
+                        entry["gguf"].append({"sha256": match[1], "blob": blob.name,
+                                              "bytes": layer["size"]})
+        entry["representation"] = ("Ollama GGUF" if entry["gguf"] else
+                                   "Ollama tensor package" if any(
+                                       layer.get("mediaType") == "application/vnd.ollama.image.tensor"
+                                       for layer in layers) else "unclassified")
+        records.append(entry)
+    return records
+
+
+def model_root() -> Path:
+    return Path(os.environ.get("OLLAMA_MODELS", Path.home() / ".ollama" / "models")).expanduser()
+
+
+def discover(server: str) -> dict[str, Any]:
+    local_roots = [Path.cwd() / "models", Path.home() / "Models",
+                   Path.home() / ".cache" / "llama.cpp", Path.home() / ".lmstudio" / "models",
+                   Path(os.environ.get("HF_HUB_CACHE", Path(os.environ.get(
+                       "HF_HOME", Path.home() / ".cache" / "huggingface")) / "hub"))]
+    formats = {".gguf": [], ".safetensors": []}
+    for directory in local_roots:
+        if directory.is_dir():
+            for path in sorted(directory.rglob("*")):
+                if path.suffix in formats and path.is_file():
+                    formats[path.suffix].append({"name": str(path.relative_to(directory)),
+                                                  "bytes": path.stat().st_size})
+    runtimes = {name: runtime_version(name) for name in (server, "llama-bench", "ollama")}
+    runtimes.update({name: {"importable": importlib.util.find_spec(name) is not None}
+                     for name in ("mlx", "mlx_lm")})
+    return {"schema_version": 1, "hardware": host(server), "runtimes": runtimes,
+            "models": {"ollama": ollama_models(model_root()), "standalone_by_extension": formats,
+                       "standalone_roots_checked": [str(path).replace(str(Path.home()), "~", 1)
+                                                    for path in local_roots]}}
