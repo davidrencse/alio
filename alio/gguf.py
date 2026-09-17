@@ -27,3 +27,60 @@ SUFFIXES = {
 }
 
 
+class Header:
+    def __init__(self, stream: BinaryIO) -> None:
+        self.stream = stream
+        self.size = os.fstat(stream.fileno()).st_size
+        self.limit = min(self.size, HEADER_LIMIT)
+
+    def advance(self, size: int, keep: bool = False) -> bytes:
+        if self.stream.tell() + size > self.limit:
+            raise ValueError("GGUF header is truncated or exceeds the inspection limit")
+        if keep:
+            data = self.stream.read(size)
+            if len(data) != size:
+                raise ValueError("GGUF changed during inspection")
+            return data
+        self.stream.seek(size, os.SEEK_CUR)
+        return b""
+
+    def number(self, code: str) -> Any:
+        return struct.unpack("<" + code, self.advance(struct.calcsize("<" + code), True))[0]
+
+    def string(self, keep: bool) -> str | None:
+        size = self.number("Q")
+        if keep and size > 4096:
+            raise ValueError("GGUF identifier exceeds inspection limit")
+        data = self.advance(size, keep)
+        return data.decode("utf-8") if keep else None
+
+    def value(self, kind: int, keep: bool) -> Any:
+        if kind in SCALARS:
+            code = SCALARS[kind]
+            if keep:
+                value = self.number(code)
+                if isinstance(value, float) and not math.isfinite(value):
+                    raise ValueError("Non-finite GGUF metadata")
+                return value
+            self.advance(struct.calcsize("<" + code))
+        elif kind == 8:
+            return self.string(keep)
+        elif kind == 9:
+            item_kind = self.number("I")
+            count = self.number("Q")
+            if item_kind not in (SCALARS.keys() | {8}) or count > 1_000_000:
+                raise ValueError("Unsupported GGUF array")
+            if keep:
+                if count > 4096 or item_kind == 8:
+                    raise ValueError("Unsupported GGUF topology array")
+                return [self.number(SCALARS[item_kind]) for _ in range(count)]
+            if item_kind == 8:
+                for _ in range(count):
+                    self.string(False)
+            else:
+                self.advance(count * struct.calcsize("<" + SCALARS[item_kind]))
+        else:
+            raise ValueError("Unknown GGUF metadata value type")
+        return None
+
+
