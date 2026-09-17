@@ -89,3 +89,56 @@ def signature(path: Path) -> tuple[int, int, int, int, int]:
     return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns
 
 
+def inspect(path: Path) -> dict[str, Any]:
+    if not path.is_file():
+        raise ValueError("Model must be a local regular file")
+    with path.open("rb") as stream:
+        header = Header(stream)
+        if header.advance(4, True) != b"GGUF" or header.number("I") != 3:
+            raise ValueError("M0 requires little-endian GGUF version 3")
+        count, fields = header.number("Q"), header.number("Q")
+        if not 0 < count <= 100_000 or fields > 4096:
+            raise ValueError("GGUF header declares unsupported record counts")
+        metadata = {}
+        seen = set()
+        for _ in range(fields):
+            key = header.string(True)
+            if not key or key in seen:
+                raise ValueError("Missing or duplicate GGUF metadata key")
+            seen.add(key)
+            keep = key in KEYS or key.partition(".")[2] in SUFFIXES
+            value = header.value(header.number("I"), keep)
+            if keep:
+                metadata[key] = value
+        alignment = metadata.get("general.alignment", 32)
+        if type(alignment) is not int or not 1 <= alignment <= 4096 or alignment & (alignment - 1):
+            raise ValueError("Unsupported GGUF alignment")
+        offsets = set()
+        names = set()
+        formats = Counter()
+        elements = 0
+        for _ in range(count):
+            name = header.string(True)
+            dimensions = header.number("I")
+            if not name or name in names or not 1 <= dimensions <= 4:
+                raise ValueError("Invalid GGUF tensor descriptor")
+            names.add(name)
+            shape = [header.number("Q") for _ in range(dimensions)]
+            if any(not 0 < size <= 2**31 for size in shape):
+                raise ValueError("Unsupported GGUF tensor dimension")
+            elements += math.prod(shape)
+            formats[header.number("I")] += 1
+            offset = header.number("Q")
+            if offset % alignment or offset in offsets:
+                raise ValueError("Misaligned or duplicate GGUF tensor offset")
+            offsets.add(offset)
+        data_start = (stream.tell() + alignment - 1) // alignment * alignment
+        if data_start + max(offsets) >= header.size:
+            raise ValueError("GGUF tensor offset exceeds the artifact")
+        return {"format": "GGUF v3", "file_bytes": header.size,
+                "stored_tensor_region_bytes": header.size - data_start,
+                "stored_tensor_elements": elements, "tensor_count": count,
+                "tensor_types_by_ggml_id": dict(sorted(formats.items())),
+                "metadata": metadata}
+
+
