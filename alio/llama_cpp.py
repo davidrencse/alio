@@ -21,3 +21,7 @@ from typing import Any, BinaryIO
 from . import discovery
 
 
+class CapabilityError(ValueError):
+    pass
+
+
