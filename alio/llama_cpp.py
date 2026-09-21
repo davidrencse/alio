@@ -25,3 +25,7 @@ class CapabilityError(ValueError):
     pass
 
 
+class BackendFailure(ValueError):
+    pass
+
+
