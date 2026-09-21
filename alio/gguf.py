@@ -142,3 +142,15 @@ def inspect(path: Path) -> dict[str, Any]:
                 "metadata": metadata}
 
 
+def identify(path: Path, expected_digest: str | None) -> tuple[dict[str, Any], tuple[int, int, int, int, int]]:
+    before = signature(path)
+    profile = inspect(path)
+    with path.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    if signature(path) != before:
+        raise ValueError("Model changed during identification")
+    if expected_digest is not None and digest != expected_digest:
+        raise ValueError("Local GGUF differs from its manifest SHA-256")
+    profile["sha256"] = digest
+    profile["manifest_digest_verified"] = expected_digest is not None
+    return profile, before
