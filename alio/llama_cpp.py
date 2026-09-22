@@ -47,3 +47,60 @@ class NgramDraft:
             raise ValueError("N-gram speculation requires a bounded lookup and draft length")
 
 
+@dataclass(frozen=True)
+class ServerConfiguration:
+    model: Path
+    device: str
+    context_tokens: int
+    request_timeout_s: int
+    explicit_gpu_offload: bool = False
+    cpu_threads: int | None = None
+    context_checkpoints: int = 0
+    attention_cache_type: str = "f16"
+    force_flash_attention: bool = False
+    ngram: NgramDraft | None = None
+    metrics: bool = False
+    microbatch_tokens: int | None = None
+    chat_model: str | None = None
+    slot_actions: Path | None = None
+
+    def flags(self, port: int) -> list[str]:
+        flags = [
+            "--offline", "--host", "127.0.0.1", "--port", str(port),
+            "--model", str(self.model), "--alias", "alio-m0", "--ctx-size", str(self.context_tokens),
+            "--parallel", "1", "--device", self.device,
+            "--cache-ram", "0", "--no-cache-idle-slots", "--no-cache-prompt",
+            "--ctx-checkpoints", "0", "--no-context-shift", "--no-ui", "--no-jinja",
+            "--cache-type-k", self.attention_cache_type, "--cache-type-v", self.attention_cache_type,
+            "--spec-type", "none",
+            "--log-verbosity", "4", "--timeout", str(self.request_timeout_s),
+        ]
+        if self.explicit_gpu_offload:
+            flags.extend(("--n-gpu-layers", "all"))
+        if self.cpu_threads is not None:
+            flags.extend(("--threads", str(self.cpu_threads), "--threads-batch", str(self.cpu_threads)))
+        if self.context_checkpoints:
+            flags[flags.index("--ctx-checkpoints") + 1] = str(self.context_checkpoints)
+            flags[flags.index("--no-cache-prompt")] = "--cache-prompt"
+            flags.extend(("--cache-reuse", "0", "--no-slots"))
+        if self.force_flash_attention:
+            flags.extend(("--flash-attn", "on"))
+        if self.metrics:
+            flags.append("--metrics")
+        if self.ngram:
+            flags[flags.index("--spec-type") + 1] = "ngram-simple"
+            flags.extend(("--spec-ngram-simple-size-n", str(self.ngram.lookup_tokens),
+                          "--spec-ngram-simple-size-m", str(self.ngram.draft_tokens)))
+        if self.microbatch_tokens is not None:
+            flags.extend(("--ubatch-size", str(self.microbatch_tokens)))
+        if self.chat_model is not None:
+            flags[flags.index("--alias") + 1] = self.chat_model
+            flags[flags.index("--no-jinja")] = "--jinja"
+            if "--no-slots" in flags:
+                flags[flags.index("--no-slots")] = "--slots"
+            flags.extend(("--n-predict", "8192", "--sse-ping-interval", "2", "--sleep-idle-seconds", "90"))
+        if self.slot_actions is not None:
+            flags.extend(("--slot-save-path", str(self.slot_actions)))
+        return flags
+
+
