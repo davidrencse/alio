@@ -29,3 +29,10 @@ class BackendFailure(ValueError):
     pass
 
 
+@dataclass(frozen=True)
+class Sampling:
+    temperature: float
+    seed: int
+    ignore_eos: bool
+
+
