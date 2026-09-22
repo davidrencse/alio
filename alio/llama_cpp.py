@@ -104,3 +104,13 @@ class ServerConfiguration:
         return flags
 
 
+def json_object(data: bytes) -> dict[str, Any]:
+    try:
+        value = json.loads(data)
+    except (UnicodeError, ValueError) as error:
+        raise ValueError("Backend returned malformed JSON") from error
+    if not isinstance(value, dict):
+        raise ValueError("Backend JSON response must be an object")
+    return value
+
+
