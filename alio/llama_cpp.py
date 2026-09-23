@@ -114,3 +114,15 @@ def json_object(data: bytes) -> dict[str, Any]:
     return value
 
 
+def valid_tokens(value: Any) -> bool:
+    return isinstance(value, list) and all(type(token) is int and token >= 0 for token in value)
+
+
+SPEC_COUNTERS = {
+    "generated_tokens": "tokens_predicted_total",
+    "proposed_tokens": "spec_decode_num_draft_tokens_total",
+    "accepted_tokens": "spec_decode_num_accepted_tokens_total",
+    "verification_steps": "spec_decode_num_drafts_total",
+}
+
+
