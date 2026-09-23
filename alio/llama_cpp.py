@@ -126,3 +126,23 @@ SPEC_COUNTERS = {
 }
 
 
+def parse_speculation_counters(content: bytes) -> dict[str, int]:
+    names = {f"llamacpp:{value}".encode(): key for key, value in SPEC_COUNTERS.items()}
+    counts = {}
+    for line in content.splitlines():
+        parts = line.split()
+        if not parts or parts[0] not in names:
+            continue
+        name = names[parts[0]]
+        if (name in counts or len(parts) != 2 or
+                not re.fullmatch(rb"[0-9]{1,16}(?:\.[0-9]{1,16})?(?:[eE][+-]?[0-9]{1,2})?", parts[1])):
+            raise ValueError("Malformed native speculation counter")
+        value = Decimal(parts[1].decode("ascii"))
+        if value != value.to_integral_value() or value > 10**15:
+            raise ValueError("Native speculation counter is outside integer bounds")
+        counts[name] = int(value)
+    if counts.keys() != SPEC_COUNTERS.keys():
+        raise ValueError("Missing native speculation counters")
+    return counts
+
+
