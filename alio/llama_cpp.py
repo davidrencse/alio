@@ -154,3 +154,14 @@ def request(connection: http.client.HTTPConnection, key: str, path: str,
     return connection.getresponse()
 
 
+def read_json(connection: http.client.HTTPConnection, key: str, path: str,
+              body: dict[str, Any] | None = None) -> dict[str, Any]:
+    response = request(connection, key, path, body)
+    if response.status != 200:
+        raise ValueError(f"llama-server {path} returned HTTP {response.status}")
+    value = response.read((1 << 20) + 1)
+    if len(value) > 1 << 20:
+        raise ValueError(f"llama-server {path} exceeded the response size limit")
+    return json_object(value)
+
+
