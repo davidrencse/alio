@@ -146,3 +146,11 @@ def parse_speculation_counters(content: bytes) -> dict[str, int]:
     return counts
 
 
+def request(connection: http.client.HTTPConnection, key: str, path: str,
+            body: dict[str, Any] | None = None) -> http.client.HTTPResponse:
+    headers = {"Authorization": "Bearer " + key, "Content-Type": "application/json"}
+    connection.request("POST" if body is not None else "GET", path,
+                       body=json.dumps(body) if body is not None else None, headers=headers)
+    return connection.getresponse()
+
+
