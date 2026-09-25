@@ -231,3 +231,24 @@ def _sample_completion(connection: http.client.HTTPConnection, key: str, tokens:
             generated)
 
 
+def backend_observations(log: str, context: int) -> dict[str, Any]:
+    offloaded = re.findall(r"offloaded (\d+)/(\d+) layers to GPU", log)
+    n_ctx = discovery.observed(r"\bn_ctx_seq\s*=\s*(\d+)", log)
+    if not offloaded or int(offloaded[-1][0]) != int(offloaded[-1][1]) or int(offloaded[-1][0]) == 0:
+        raise ValueError(f"Backend did not report full GPU offload (reported layer counts: {offloaded})")
+    if n_ctx != context:
+        raise ValueError(f"Backend reported context {n_ctx}, requested {context}")
+    buffers = {}
+    for kind in ("model", "KV", "RS", "compute", "output"):
+        rows = re.findall(rf"^.*?:\s+(\S+)\s+{kind} buffer size\s*=\s*([0-9.]+) MiB", log, re.M)
+        buffers[kind.lower()] = [{"device": device, "mib": float(size)} for device, size in rows]
+    settings = {}
+    for name in ("n_batch", "n_ubatch", "flash_attn", "n_threads", "n_threads_batch"):
+        values = re.findall(rf"\b{name}\s*=\s*([\w-]+)", log)
+        if values:
+            settings[name] = int(values[-1]) if values[-1].isdecimal() else values[-1]
+    return {"context_per_slot": n_ctx, "offloaded_layers": int(offloaded[-1][0]),
+            "model_layers_for_offload": int(offloaded[-1][1]), "buffer_allocations_mib": buffers,
+            "settings_from_startup_log": settings}
+
+
