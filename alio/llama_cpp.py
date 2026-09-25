@@ -252,3 +252,126 @@ def backend_observations(log: str, context: int) -> dict[str, Any]:
             "settings_from_startup_log": settings}
 
 
+class LlamaSession:
+    def __init__(self, process: subprocess.Popen, connection: http.client.HTTPConnection,
+                 key: str, backend_log: BinaryIO, configuration: ServerConfiguration,
+                 started: float) -> None:
+        self.process = process
+        self._connection = connection
+        self._key = key
+        self._backend_log = backend_log
+        self.configuration = configuration
+        self.started = started
+        self._previous_prompt: list[int] = []
+        self._failed = False
+
+    def wait_ready(self) -> tuple[float, dict[str, Any]]:
+        deadline = self.started + min(60, self.configuration.request_timeout_s)
+        while time.monotonic() < deadline:
+            if self.process.poll() is not None:
+                raise ValueError(f"llama-server stopped during startup (status {self.process.returncode})")
+            try:
+                health = read_json(self._connection, self._key, "/health")
+            except (ConnectionError, ValueError):
+                self._connection.close()
+                time.sleep(0.1)
+                continue
+            if health.get("status") == "ok":
+                break
+            time.sleep(0.1)
+        else:
+            raise ValueError("llama-server startup exceeded the readiness window")
+        ready_seconds = time.monotonic() - self.started
+        props = read_json(self._connection, self._key, "/props")
+        if props.get("total_slots") != 1 or props.get("model_path") != str(self.configuration.model):
+            raise ValueError("Backend slot count or loaded model differs from request")
+        log = os.pread(self._backend_log.fileno(), 1 << 20, 0).decode("utf-8", "replace")
+        return ready_seconds, backend_observations(log, self.configuration.context_tokens)
+
+    def tokenize(self, content: str, *, add_special: bool) -> list[int]:
+        result = read_json(self._connection, self._key, "/tokenize", {
+            "content": content, "add_special": add_special, "parse_special": False})
+        tokens = result.get("tokens")
+        if not valid_tokens(tokens):
+            raise ValueError("Tokenizer returned invalid token IDs")
+        return tokens
+
+    def native_request(self, connection: http.client.HTTPConnection, path: str,
+                       body: dict[str, Any] | None = None) -> http.client.HTTPResponse:
+        return request(connection, self._key, path, body)
+
+    def native_json(self, path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
+        with contextlib.closing(self.native_connection()) as connection:
+            return read_json(connection, self._key, path, body)
+
+    def native_connection(self) -> http.client.HTTPConnection:
+        return http.client.HTTPConnection(self._connection.host, self._connection.port,
+                                          timeout=self.configuration.request_timeout_s)
+
+    def detokenize(self, tokens: list[int]) -> str:
+        if not valid_tokens(tokens):
+            raise ValueError("Token IDs must be nonnegative integers")
+        result = read_json(self._connection, self._key, "/detokenize", {"tokens": tokens})
+        content = result.get("content")
+        if not isinstance(content, str):
+            raise ValueError("Detokenizer returned invalid content")
+        return content
+
+    def complete(self, tokens: list[int], generation_tokens: int, sampling: Sampling, *,
+                 cache_prompt: bool = False) -> tuple[dict[str, Any], list[int]]:
+        if cache_prompt and not self.configuration.context_checkpoints:
+            raise CapabilityError("Prompt cache reuse is disabled for this adapter configuration")
+        if self._failed:
+            raise ValueError("Launch a clean llama.cpp session after a failed completion")
+        if (not tokens or not valid_tokens(tokens) or type(generation_tokens) is not int or
+                generation_tokens < 2 or len(tokens) + generation_tokens > self.configuration.context_tokens):
+            raise ValueError("Token request exceeds context or contains invalid token counts")
+        if not sampling.ignore_eos:
+            raise CapabilityError("Fixed-length measurement requires ignore_eos")
+        reusable_prefix = None
+        if cache_prompt:
+            reusable_prefix = 0
+            for previous, current in zip(self._previous_prompt, tokens):
+                if previous != current:
+                    break
+                reusable_prefix += 1
+        try:
+            result = _sample_completion(self._connection, self._key, tokens, generation_tokens,
+                                        sampling, reusable_prefix)
+        except (OSError, ValueError, http.client.HTTPException) as error:
+            self._failed = True
+            self._connection.close()
+            message = str(error) if isinstance(error, ValueError) else type(error).__name__
+            raise BackendFailure(message) from error
+        if self.configuration.context_checkpoints:
+            self._previous_prompt = tokens.copy()
+        return result
+
+    def checkpoint_observations(self) -> dict[str, Any]:
+        if not self.configuration.context_checkpoints:
+            raise CapabilityError("Context checkpoints are disabled for this adapter configuration")
+        log = os.pread(self._backend_log.fileno(), 1 << 20, 0).decode("utf-8", "replace")
+        created = re.findall(r"created context checkpoint (\d+) of \d+ \([^\n]*size = ([0-9.]+) MiB\)", log)
+        restored = re.findall(r"restored context checkpoint \([^\n]*n_past = (\d+), size = ([0-9.]+) MiB\)", log)
+        return {"created": len(created), "restored": len(restored),
+                "max_retained": max((int(count) for count, _ in created), default=0),
+                "max_checkpoint_mib": max((float(size) for _, size in created + restored), default=0),
+                "max_restored_prefix_tokens": max((int(tokens) for tokens, _ in restored), default=0)}
+
+    def speculation_counters(self) -> dict[str, int]:
+        if not self.configuration.metrics:
+            raise CapabilityError("Native metrics are disabled for this adapter configuration")
+        response = request(self._connection, self._key, "/metrics")
+        if response.status != 200:
+            raise BackendFailure(f"llama-server metrics returned HTTP {response.status}")
+        content = response.read(65537)
+        if len(content) > 65536:
+            raise BackendFailure("Native metrics exceeded the response size limit")
+        return parse_speculation_counters(content)
+
+    def interrupt(self, requested_signal: signal.Signals = signal.SIGTERM) -> None:
+        if self.process.poll() is None:
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(self.process.pid, requested_signal)
+
+
