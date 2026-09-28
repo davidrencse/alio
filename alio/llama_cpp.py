@@ -375,3 +375,61 @@ class LlamaSession:
                 os.killpg(self.process.pid, requested_signal)
 
 
+class LlamaCpp:
+    @staticmethod
+    def capabilities() -> frozenset[str]:
+        return frozenset({"tokenize", "detokenize", "fixed_length_stream",
+                          "per_request_timings", "startup_allocations", "interrupt_process",
+                          "isolated_slot_prefix_experiment"})
+
+    def __init__(self, executable: str) -> None:
+        self.executable = executable
+
+    def require(self, capability: str) -> None:
+        if capability not in self.capabilities():
+            raise CapabilityError(f"llama.cpp adapter does not support {capability}")
+
+    @contextlib.contextmanager
+    def launch(self, configuration: ServerConfiguration) -> Iterator[LlamaSession]:
+        if not configuration.model.is_absolute() or not configuration.model.is_file():
+            raise ValueError("Backend needs an absolute path to a local model file")
+        if (not configuration.device or configuration.context_tokens < 1 or
+                configuration.request_timeout_s < 1 or
+                configuration.context_checkpoints not in (0, 2) or
+                configuration.cpu_threads is not None and configuration.cpu_threads < 1):
+            raise ValueError("Invalid llama.cpp configuration")
+        if (configuration.attention_cache_type not in {"f16", "q8_0", "q4_0"} or
+                configuration.attention_cache_type != "f16" and
+                (not configuration.force_flash_attention or configuration.context_checkpoints)):
+            raise CapabilityError("Quantized attention experiments require Flash Attention and fresh prefill")
+        if configuration.ngram and (not configuration.metrics or configuration.context_checkpoints or
+                                    configuration.attention_cache_type != "f16"):
+            raise CapabilityError("N-gram experiments require native metrics, fresh prefill and f16 cache")
+        if configuration.microbatch_tokens is not None and (
+                configuration.microbatch_tokens not in (256, 512, 1024) or configuration.ngram or
+                configuration.context_checkpoints or configuration.attention_cache_type != "f16"):
+            raise CapabilityError("Microbatch experiments require a bounded size, no speculation and fresh f16 prefill")
+        with socket.socket() as reservation:
+            reservation.bind(("127.0.0.1", 0))
+            port = reservation.getsockname()[1]
+        key = secrets.token_urlsafe(32)
+        environment = discovery.process_environment()
+        environment["LLAMA_API_KEY"] = key
+        with tempfile.TemporaryFile() as backend_log:
+            started = time.monotonic()
+            process = subprocess.Popen([self.executable, *configuration.flags(port)],
+                                       stdin=subprocess.DEVNULL, stdout=backend_log,
+                                       stderr=backend_log, env=environment, start_new_session=True)
+            connection = http.client.HTTPConnection("127.0.0.1", port,
+                                                     timeout=configuration.request_timeout_s)
+            session = LlamaSession(process, connection, key, backend_log, configuration, started)
+            try:
+                yield session
+            finally:
+                connection.close()
+                session.interrupt()
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    session.interrupt(signal.SIGKILL)
+                    process.wait()
