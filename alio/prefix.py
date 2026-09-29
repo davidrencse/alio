@@ -60,3 +60,29 @@ def workloads(session: LlamaSession, methodology: dict[str, Any],
     return result
 
 
+def assess(profiles: dict[str, Any], candidate_name: str = "isolated_prefix") -> dict[str, Any]:
+    control = profiles["prefix_disabled"]["workloads"]
+    candidate = profiles[candidate_name]["workloads"]
+    results = {}
+    for name, measured in candidate.items():
+        baseline = control[name]
+        cached_samples = [row["cached_prompt_tokens"] for row in measured["samples"]]
+        expect_hit = name != "different_prefix"
+        cache_pattern_matches = min(cached_samples) > 0 if expect_hit else max(cached_samples) == 0
+        previous = baseline["summary"]["prefill_ms"]["p50"]
+        current = measured["summary"]["prefill_ms"]["p50"]
+        baseline_pair = baseline["summary"]["pair_request_ms"]["p50"]
+        candidate_pair = measured["summary"]["pair_request_ms"]["p50"]
+        results[name] = {
+            "median_prefill_reduction_fraction": (previous - current) / previous,
+            "median_pair_latency_reduction_fraction": (baseline_pair - candidate_pair) / baseline_pair,
+            "cache_pattern_matches": cache_pattern_matches,
+            "greedy_token_sequence_match": (baseline["greedy_token_sequence_match"] and
+                                            measured["greedy_token_sequence_match"]),
+        }
+    checkpoint = profiles[candidate_name]["checkpoints"]
+    return {"workloads": results,
+            "passed": (all(case["cache_pattern_matches"] and case["greedy_token_sequence_match"]
+                           for case in results.values()) and
+                       all(results[name]["median_prefill_reduction_fraction"] > 0
+                           for name in ("exact_replay", "changed_suffix")) and checkpoint["restored"] > 0)}
