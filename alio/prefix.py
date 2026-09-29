@@ -23,3 +23,40 @@ def fixtures(session: LlamaSession, methodology: dict[str, Any]) -> tuple[list[i
                     "different_prefix": unrelated_head + sibling}
 
 
+def workloads(session: LlamaSession, methodology: dict[str, Any],
+              reference: dict[str, list[int]], policy: PrefixPolicy | None = None) -> dict[str, Any]:
+    sampling = Sampling(**methodology["sampling"])
+    generation = methodology["generation_tokens"]
+    repeats = methodology["repeats_per_workload"]
+    warmups = methodology["warmups_per_workload"]
+    source, prompts = fixtures(session, methodology)
+    cache_enabled = bool(session.configuration.context_checkpoints)
+    result = {}
+    for name, prompt in prompts.items():
+        samples = []
+        mismatches = 0
+        for iteration in range(warmups + repeats):
+            prime, _ = session.complete(source, generation, sampling)
+            decision = policy.choose(session, source, prompt) if policy else None
+            sample, output = session.complete(prompt, generation, sampling,
+                                              cache_prompt=decision.use_cache if decision else cache_enabled)
+            correct = output == reference.setdefault(name, output)
+            mismatches += not correct
+            sample["pair_request_ms"] = prime["request_ms"] + sample["request_ms"]
+            if policy and decision:
+                policy.observe(decision, sample, correct=correct)
+                sample["decision"] = decision.reason
+                sample["cache_requested"] = decision.use_cache
+            if iteration >= warmups:
+                samples.append(sample)
+        summary = {}
+        for field in ("prefill_ms", "ttft_ms", "request_ms", "pair_request_ms",
+                      "decode_tokens_s", "cached_prompt_tokens"):
+            values = [sample[field] for sample in samples]
+            summary[field] = {"p50": statistics.median(values), "p95": max(values)}
+        result[name] = {"samples": samples, "summary": summary,
+                        "greedy_token_sequence_match": mismatches == 0,
+                        "greedy_mismatches_including_warmup": mismatches}
+    return result
+
+
