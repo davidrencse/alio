@@ -21,3 +21,21 @@ PRESETS = {
 }
 
 
+@dataclass(frozen=True)
+class Objective:
+    name: str
+    metric: str | None
+    minimum_gain: float
+
+    @classmethod
+    def create(cls, name: str, custom_gain: float | None) -> Objective:
+        metric, gain = PRESETS[name]
+        if name == "custom":
+            if custom_gain is None or not math.isfinite(custom_gain) or not 0 <= custom_gain < 1:
+                raise ValueError("Custom profile requires a finite minimum gain in [0, 1)")
+            gain = custom_gain
+        elif custom_gain is not None:
+            raise ValueError("Minimum gain override requires the custom profile")
+        return cls(name, metric, gain)
+
+
