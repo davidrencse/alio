@@ -39,3 +39,11 @@ class Objective:
         return cls(name, metric, gain)
 
 
+@dataclass(frozen=True)
+class ValidatedWorkload:
+    prompt_tokens: int
+    minimum_prefix_tokens: int
+    cold_ms: float
+    cached_ms: float
+
+
