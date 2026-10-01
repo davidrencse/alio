@@ -54,3 +54,9 @@ def flag_identity(configuration: ServerConfiguration) -> list[str]:
     return flags
 
 
+def hardware_identity(hardware: dict[str, Any]) -> dict[str, Any]:
+    return {key: hardware.get(key) for key in (
+        "os", "os_version", "machine", "cpu_architecture", "cpu_name",
+        "physical_memory_bytes", "cpu_core_groups", "graphics")}
+
+
