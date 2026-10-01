@@ -60,3 +60,18 @@ def hardware_identity(hardware: dict[str, Any]) -> dict[str, Any]:
         "physical_memory_bytes", "cpu_core_groups", "graphics")}
 
 
+def load_validation(paths: list[Path], objective: Objective, model_sha256: str, runtime_version: str,
+                    hardware: dict[str, Any], configuration: ServerConfiguration,
+                    methodology: dict[str, Any]) -> dict[str, ValidatedWorkload]:
+    if objective.metric is None:
+        return {}
+    if len(paths) < 2:
+        return {}
+    try:
+        evidence = [bounded_json(path) for path in paths]
+        return verified_workloads(evidence, objective, model_sha256, runtime_version, hardware,
+                                  configuration, methodology)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
+
+
