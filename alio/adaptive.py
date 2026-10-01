@@ -39,3 +39,39 @@ class Objective:
         return cls(name, metric, gain)
 
 
+@dataclass(frozen=True)
+class ValidatedWorkload:
+    prompt_tokens: int
+    minimum_prefix_tokens: int
+    cold_ms: float
+    cached_ms: float
+
+
+def flag_identity(configuration: ServerConfiguration) -> list[str]:
+    flags = configuration.flags(0)
+    flags[flags.index("--port") + 1] = "<ephemeral>"
+    flags[flags.index("--model") + 1] = "<verified-local-gguf>"
+    return flags
+
+
+def hardware_identity(hardware: dict[str, Any]) -> dict[str, Any]:
+    return {key: hardware.get(key) for key in (
+        "os", "os_version", "machine", "cpu_architecture", "cpu_name",
+        "physical_memory_bytes", "cpu_core_groups", "graphics")}
+
+
+def load_validation(paths: list[Path], objective: Objective, model_sha256: str, runtime_version: str,
+                    hardware: dict[str, Any], configuration: ServerConfiguration,
+                    methodology: dict[str, Any]) -> dict[str, ValidatedWorkload]:
+    if objective.metric is None:
+        return {}
+    if len(paths) < 2:
+        return {}
+    try:
+        evidence = [bounded_json(path) for path in paths]
+        return verified_workloads(evidence, objective, model_sha256, runtime_version, hardware,
+                                  configuration, methodology)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
+
+
