@@ -47,3 +47,10 @@ class ValidatedWorkload:
     cached_ms: float
 
 
+def flag_identity(configuration: ServerConfiguration) -> list[str]:
+    flags = configuration.flags(0)
+    flags[flags.index("--port") + 1] = "<ephemeral>"
+    flags[flags.index("--model") + 1] = "<verified-local-gguf>"
+    return flags
+
+
