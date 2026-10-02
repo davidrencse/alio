@@ -75,3 +75,48 @@ def load_validation(paths: list[Path], objective: Objective, model_sha256: str, 
         return {}
 
 
+def verified_workloads(evidence: list[dict[str, Any]], objective: Objective, model_sha256: str,
+                       runtime_version: str, hardware: dict[str, Any], configuration: ServerConfiguration,
+                       methodology: dict[str, Any]) -> dict[str, ValidatedWorkload]:
+    timestamps = {item["completed_at_utc"] for item in evidence}
+    if len(timestamps) != len(evidence) or any(not isinstance(stamp, str) or not stamp for stamp in timestamps):
+        return {}
+    match_fields = ("configured_context_tokens", "prefix_tokens", "context_checkpoints",
+                    "generation_tokens", "sampling")
+    for report in evidence:
+        reference = report["profiles"]["prefix_disabled"]
+        candidate = report["profiles"]["isolated_prefix"]
+        if (report.get("status") != "passed" or not report["prefix_comparison"]["passed"] or
+                report["model"]["sha256"] != model_sha256 or report["runtime"]["version"] != runtime_version or
+                hardware_identity(report["hardware"]) != hardware_identity(hardware) or
+                candidate["flags"] != flag_identity(configuration) or
+                any(report["methodology"].get(name) != methodology[name] for name in match_fields) or
+                any(profile["monitoring"]["before"]["swapouts_pages"] !=
+                    profile["monitoring"]["after"]["swapouts_pages"] for profile in (reference, candidate))):
+            return {}
+    validated = {}
+    for case in ("exact_replay", "changed_suffix"):
+        cold = []
+        cached = []
+        lengths = set()
+        for report in evidence:
+            reference = report["profiles"]["prefix_disabled"]["workloads"][case]
+            candidate = report["profiles"]["isolated_prefix"]["workloads"][case]
+            if not all(workload["greedy_token_sequence_match"] for workload in (reference, candidate)):
+                break
+            samples = candidate["samples"]
+            if len(samples) < 3 or not all(row["cached_prompt_tokens"] > 0 for row in samples):
+                break
+            lengths.update(row["prompt_tokens"] for row in samples)
+            cold.append(reference["summary"][objective.metric]["p50"])
+            cached.append(candidate["summary"][objective.metric]["p50"])
+        else:
+            values = cold + cached
+            if (len(lengths) == 1 and all(type(value) in (float, int) and math.isfinite(value) and value > 0
+                                          for value in values) and
+                    max(cached) <= min(cold) * (1 - objective.minimum_gain)):
+                validated[case] = ValidatedWorkload(lengths.pop(), methodology["prefix_tokens"],
+                                                    min(cold), max(cached))
+    return validated
+
+
