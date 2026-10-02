@@ -120,3 +120,11 @@ def verified_workloads(evidence: list[dict[str, Any]], objective: Objective, mod
     return validated
 
 
+@dataclass(frozen=True)
+class Decision:
+    case: str
+    use_cache: bool
+    reason: str
+    shared_tokens: int
+
+
