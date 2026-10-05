@@ -179,3 +179,33 @@ class PrefixPolicy:
                 "observation_window": list(self.window), "rollback_reason": self.disabled_reason}
 
 
+def assess(profiles: dict[str, Any], validated: set[str]) -> dict[str, Any]:
+    reference = profiles["prefix_disabled"]["workloads"]
+    candidate = profiles["adaptive_prefix"]["workloads"]
+    policy = profiles["adaptive_prefix"]["policy"]
+    metric = policy["objective"]["metric"]
+    minimum_gain = policy["objective"]["minimum_gain"]
+    workloads = {}
+    for name, trial in candidate.items():
+        baseline = reference[name]
+        cold = baseline["summary"]
+        measured = trial["summary"]
+        prefill_fraction = cold["prefill_ms"]["p50"] / cold["request_ms"]["p50"]
+        choices = trial["samples"]
+        cache_used = name in validated
+        gain = 0.0 if metric is None else 1 - measured[metric]["p50"] / cold[metric]["p50"]
+        workloads[name] = {
+            "classification": "prefill_dominant" if prefill_fraction >= 0.5 else "generation_or_overhead_dominant",
+            "cold_prefill_fraction": prefill_fraction,
+            "objective_reduction_fraction": gain,
+            "prime_and_request_latency_reduction_fraction": (
+                1 - measured["pair_request_ms"]["p50"] / cold["pair_request_ms"]["p50"]),
+            "greedy_token_sequence_match": (trial["greedy_token_sequence_match"] and
+                                            baseline["greedy_token_sequence_match"]),
+            "valid_selection": (all(row["cache_requested"] == cache_used and
+                                    (row["cached_prompt_tokens"] > 0) == cache_used for row in choices) and
+                                (not cache_used or gain >= minimum_gain)),
+        }
+    return {"selected": sorted(validated), "workloads": workloads,
+            "passed": policy["rollback_reason"] is None and
+            all(item["greedy_token_sequence_match"] and item["valid_selection"] for item in workloads.values())}
