@@ -62,3 +62,41 @@ def workloads(session: LlamaSession, methodology: dict[str, Any],
     return results
 
 
+def assess(profiles: dict[str, Any], minimum_decode_gain: float) -> dict[str, Any]:
+    control = profiles["speculation_disabled"]["workloads"]
+    if not all(item["greedy_token_sequence_match"] for item in control.values()):
+        raise ValueError("Speculation reference produced divergent greedy output")
+    candidates = {}
+    eligible = {}
+    rejected = {}
+    for name, profile in profiles.items():
+        if name == "speculation_disabled":
+            continue
+        if "workloads" not in profile:
+            rejected[name] = profile
+            continue
+        rows = {}
+        for fixture, candidate in profile["workloads"].items():
+            current = candidate["medians"]
+            reference = control[fixture]["medians"]
+            gain = current["decode_tokens_s"] / reference["decode_tokens_s"] - 1
+            request_gain = 1 - current["request_ms"] / reference["request_ms"]
+            parity = candidate["greedy_token_sequence_match"]
+            accepted = candidate["counter_totals"]["accepted_tokens"]
+            rows[fixture] = {
+                "decode_throughput_gain_fraction": gain,
+                "request_latency_reduction_fraction": request_gain,
+                "acceptance_fraction": candidate["acceptance_fraction"],
+                "greedy_token_sequence_match": parity,
+                "eligible_for_repeat": parity and accepted > 0 and gain >= minimum_decode_gain and request_gain > 0,
+            }
+        candidates[name] = rows
+    for fixture in control:
+        options = [(name, rows[fixture]["decode_throughput_gain_fraction"]) for name, rows in candidates.items()
+                   if rows[fixture]["eligible_for_repeat"]]
+        if options:
+            eligible[fixture] = max(options, key=lambda option: option[1])[0]
+    return {"candidates": candidates, "eligible_for_independent_repeat": eligible,
+            "backend_rejections": rejected, "default": "speculation_disabled"}
+
+
