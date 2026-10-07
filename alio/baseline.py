@@ -19,3 +19,7 @@ WORKSPACE = Path(__file__).resolve().parent.parent
 CONTRACT = WORKSPACE / "project" / "verification.json"
 
 
+class InsufficientMemory(ValueError):
+    pass
+
+
