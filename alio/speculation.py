@@ -100,3 +100,14 @@ def assess(profiles: dict[str, Any], minimum_decode_gain: float) -> dict[str, An
             "backend_rejections": rejected, "default": "speculation_disabled"}
 
 
+def reproduced(first: dict[str, Any], second: dict[str, Any]) -> dict[str, str]:
+    if (first["status"] != "passed" or second["status"] != "passed" or
+            first["completed_at_utc"] == second["completed_at_utc"] or
+            first["model"]["sha256"] != second["model"]["sha256"] or
+            first["runtime"]["version"] != second["runtime"]["version"] or
+            hardware_identity(first["hardware"]) != hardware_identity(second["hardware"]) or
+            first["methodology"] != second["methodology"]):
+        return {}
+    left = first["speculation_comparison"]["eligible_for_independent_repeat"]
+    right = second["speculation_comparison"]["eligible_for_independent_repeat"]
+    return {case: candidate for case, candidate in left.items() if right.get(case) == candidate}
