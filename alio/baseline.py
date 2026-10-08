@@ -23,3 +23,10 @@ class InsufficientMemory(ValueError):
     pass
 
 
+def positive(data: dict[str, Any], key: str) -> int:
+    value = data.get(key)
+    if type(value) is not int or value <= 0:
+        raise ValueError(f"Expected positive integer model field: {key}")
+    return value
+
+
