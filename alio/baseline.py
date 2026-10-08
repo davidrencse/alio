@@ -30,3 +30,40 @@ def positive(data: dict[str, Any], key: str) -> int:
     return value
 
 
+def model_budget(model: dict[str, Any], context: int, *, speculation_checkpoints: bool = False) -> dict[str, int]:
+    metadata = model["metadata"]
+    if (metadata.get("general.architecture") != "qwen35" or
+            metadata.get("split.count", 1) != 1 or "qwen35.attention.recurrent_layers" in metadata or
+            metadata.get("qwen35.nextn_predict_layers", 0) != 0):
+        raise ValueError("M0 admission supports single-file qwen35 with periodic attention and no MTP layers")
+    if context > positive(metadata, "qwen35.context_length") or context % 256:
+        raise ValueError("Context exceeds the model limit or requires unbudgeted padding")
+    layers = positive(metadata, "qwen35.block_count")
+    interval = positive(metadata, "qwen35.full_attention_interval")
+    full = layers // interval
+    recurrent = layers - full
+    heads = positive(metadata, "qwen35.attention.head_count")
+    kv_heads = positive(metadata, "qwen35.attention.head_count_kv")
+    if not full or not recurrent or heads % kv_heads:
+        raise ValueError("Unsupported qwen35 attention layout")
+    key = positive(metadata, "qwen35.attention.key_length")
+    value = positive(metadata, "qwen35.attention.value_length")
+    convolution = positive(metadata, "qwen35.ssm.conv_kernel")
+    inner = positive(metadata, "qwen35.ssm.inner_size")
+    state = positive(metadata, "qwen35.ssm.state_size")
+    groups = positive(metadata, "qwen35.ssm.group_count")
+    estimate = {
+        "layers": layers, "full_attention_layers": full, "recurrent_layers": recurrent,
+        "attention_heads": heads, "kv_heads": kv_heads, "key_head_dim": key, "value_head_dim": value,
+        "weight_artifact_bytes": model["file_bytes"],
+        "estimated_f16_attention_bytes": context * full * kv_heads * (key + value) * 2,
+        "estimated_f32_recurrent_bytes": recurrent * 4 * (
+            (convolution - 1) * (inner + 2 * groups * state) + inner * state),
+        "runtime_overhead_allowance_bytes": 2 * 1024 * MIB,
+    }
+    if speculation_checkpoints:
+        estimate["speculation_checkpoint_allowance_bytes"] = 2 * (
+            estimate["estimated_f16_attention_bytes"] + estimate["estimated_f32_recurrent_bytes"] + MIB)
+    return estimate
+
+
