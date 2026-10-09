@@ -72,3 +72,12 @@ def add_checkpoint_budget(budget: dict[str, int], count: int) -> None:
     budget["checkpoint_allowance_bytes"] = (count + 1) * (full_state + MIB)
 
 
+def attention_bytes(budget: dict[str, int], context: int, precision: str) -> int:
+    block_elements, block_bytes = {"f16": (1, 2), "q8_0": (32, 34), "q4_0": (32, 18)}[precision]
+    key_width = budget["kv_heads"] * budget["key_head_dim"]
+    value_width = budget["kv_heads"] * budget["value_head_dim"]
+    if key_width % block_elements or value_width % block_elements:
+        raise ValueError("Attention cache row is not divisible by its quantization block")
+    return context * budget["full_attention_layers"] * (key_width + value_width) // block_elements * block_bytes
+
+
