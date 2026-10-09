@@ -67,3 +67,8 @@ def model_budget(model: dict[str, Any], context: int, *, speculation_checkpoints
     return estimate
 
 
+def add_checkpoint_budget(budget: dict[str, int], count: int) -> None:
+    full_state = budget["estimated_f16_attention_bytes"] + budget["estimated_f32_recurrent_bytes"]
+    budget["checkpoint_allowance_bytes"] = (count + 1) * (full_state + MIB)
+
+
