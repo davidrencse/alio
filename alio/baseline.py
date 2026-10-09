@@ -81,3 +81,10 @@ def attention_bytes(budget: dict[str, int], context: int, precision: str) -> int
     return context * budget["full_attention_layers"] * (key_width + value_width) // block_elements * block_bytes
 
 
+def safe_pressure(sample: dict[str, Any], initial: dict[str, Any]) -> None:
+    if sample["darwin_pressure_level"] != 1 or sample["swapouts_pages"] is None:
+        raise ValueError("Memory guard requires normal Darwin pressure and an observable swap counter")
+    if sample["swapouts_pages"] != initial["swapouts_pages"]:
+        raise ValueError("Memory guard observed swapouts during the experiment")
+
+
