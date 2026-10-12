@@ -67,3 +67,31 @@ def model_budget(model: dict[str, Any], context: int, *, speculation_checkpoints
     return estimate
 
 
+def add_checkpoint_budget(budget: dict[str, int], count: int) -> None:
+    full_state = budget["estimated_f16_attention_bytes"] + budget["estimated_f32_recurrent_bytes"]
+    budget["checkpoint_allowance_bytes"] = (count + 1) * (full_state + MIB)
+
+
+def attention_bytes(budget: dict[str, int], context: int, precision: str) -> int:
+    block_elements, block_bytes = {"f16": (1, 2), "q8_0": (32, 34), "q4_0": (32, 18)}[precision]
+    key_width = budget["kv_heads"] * budget["key_head_dim"]
+    value_width = budget["kv_heads"] * budget["value_head_dim"]
+    if key_width % block_elements or value_width % block_elements:
+        raise ValueError("Attention cache row is not divisible by its quantization block")
+    return context * budget["full_attention_layers"] * (key_width + value_width) // block_elements * block_bytes
+
+
+def safe_pressure(sample: dict[str, Any], initial: dict[str, Any]) -> None:
+    if sample["darwin_pressure_level"] != 1 or sample["swapouts_pages"] is None:
+        raise ValueError("Memory guard requires normal Darwin pressure and an observable swap counter")
+    if sample["swapouts_pages"] != initial["swapouts_pages"]:
+        raise ValueError("Memory guard observed swapouts during the experiment")
+
+
+def safe_thermal(sample: dict[str, Any]) -> None:
+    warning = sample["thermal_warning_level"]
+    speed_limit = sample["cpu_speed_limit_percent"]
+    if (warning is not None and warning > 0) or (speed_limit is not None and speed_limit < 100):
+        raise ValueError("Thermal guard observed a warning or CPU speed limit")
+
+
