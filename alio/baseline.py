@@ -88,3 +88,10 @@ def safe_pressure(sample: dict[str, Any], initial: dict[str, Any]) -> None:
         raise ValueError("Memory guard observed swapouts during the experiment")
 
 
+def safe_thermal(sample: dict[str, Any]) -> None:
+    warning = sample["thermal_warning_level"]
+    speed_limit = sample["cpu_speed_limit_percent"]
+    if (warning is not None and warning > 0) or (speed_limit is not None and speed_limit < 100):
+        raise ValueError("Thermal guard observed a warning or CPU speed limit")
+
+
