@@ -131,3 +131,19 @@ def percentile(samples: list[float], fraction: float) -> float:
     return sorted(samples)[math.ceil(len(samples) * fraction) - 1]
 
 
+def fixture_tokens(session: LlamaSession, methodology: dict[str, Any]) -> dict[str, list[int]]:
+    workloads = {}
+    for name, count in methodology["fixtures"].items():
+        fixture = ("def sum_squares(values):\n    return sum(x * x for x in values)\n\n" * count
+                   + "# Write tests that cover empty lists and negative values.\n")
+        workloads[name] = session.tokenize(fixture, add_special=True)
+    target = methodology.get("near_capacity_prompt_tokens")
+    if target is not None:
+        seed = workloads["long_repetitions"]
+        if not seed:
+            raise ValueError("Tokenizer produced an empty context fixture")
+        repetitions, remainder = divmod(target, len(seed))
+        workloads["near_capacity"] = seed * repetitions + seed[:remainder]
+    return workloads
+
+
