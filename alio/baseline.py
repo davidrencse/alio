@@ -127,3 +127,7 @@ def admission(hardware: dict[str, Any], budget: dict[str, int]) -> dict[str, Any
             "wired_and_compressed_bytes": nonreclaimable, "metal_headroom_bytes": metal_headroom}
 
 
+def percentile(samples: list[float], fraction: float) -> float:
+    return sorted(samples)[math.ceil(len(samples) * fraction) - 1]
+
+
