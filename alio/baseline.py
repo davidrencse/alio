@@ -95,3 +95,68 @@ def safe_thermal(sample: dict[str, Any]) -> None:
         raise ValueError("Thermal guard observed a warning or CPU speed limit")
 
 
+def admission(hardware: dict[str, Any], budget: dict[str, int]) -> dict[str, Any]:
+    if hardware["os"] != "Darwin" or hardware["cpu_architecture"] != "arm64":
+        raise ValueError("M0 baseline requires native Darwin ARM64")
+    metal = [item for item in hardware["devices"]
+             if item["api"] == "Metal" and item["memory_kind"] == "unified"]
+    if len(metal) != 1 or not hardware["physical_memory_bytes"]:
+        raise ValueError("M0 requires one discoverable unified-memory Metal device")
+    initial = hardware["memory_pressure"]
+    safe_pressure(initial, initial)
+    safe_thermal(hardware["thermal"])
+    if hardware["system_memory_free_percent"] is None or hardware["system_memory_free_percent"] < 50:
+        raise ValueError("M0 requires at least 50% system-wide memory free as reported by memory_pressure")
+    os_reserve = 3 * 1024 * MIB
+    metal_headroom = 1024 * MIB
+    current_overhead = (initial["wired_pages"], initial["compressor_pages"], initial["vm_page_bytes"])
+    if any(value is None for value in current_overhead):
+        raise ValueError("Cannot establish current wired and compressed memory")
+    wired, compressed, page_bytes = current_overhead
+    nonreclaimable = (wired + compressed) * page_bytes
+    cap = min(hardware["physical_memory_bytes"] - nonreclaimable - os_reserve,
+              min(metal[0]["reported_capacity_mib"], metal[0]["reported_free_mib"]) * MIB - metal_headroom)
+    estimate = sum(budget[key] for key in (
+        "weight_artifact_bytes", "estimated_f16_attention_bytes", "estimated_f32_recurrent_bytes",
+        "runtime_overhead_allowance_bytes")) + sum(budget.get(key, 0) for key in (
+            "checkpoint_allowance_bytes", "speculation_checkpoint_allowance_bytes"))
+    if estimate > cap:
+        raise InsufficientMemory(f"Proposed model footprint {estimate} bytes exceeds admission cap {cap} bytes")
+    return {"device_id": metal[0]["id"], "ceiling_bytes": cap,
+            "estimated_total_bytes": estimate, "os_reserve_bytes": os_reserve,
+            "wired_and_compressed_bytes": nonreclaimable, "metal_headroom_bytes": metal_headroom}
+
+
+def percentile(samples: list[float], fraction: float) -> float:
+    return sorted(samples)[math.ceil(len(samples) * fraction) - 1]
+
+
+def fixture_tokens(session: LlamaSession, methodology: dict[str, Any]) -> dict[str, list[int]]:
+    workloads = {}
+    for name, count in methodology["fixtures"].items():
+        fixture = ("def sum_squares(values):\n    return sum(x * x for x in values)\n\n" * count
+                   + "# Write tests that cover empty lists and negative values.\n")
+        workloads[name] = session.tokenize(fixture, add_special=True)
+    target = methodology.get("near_capacity_prompt_tokens")
+    if target is not None:
+        seed = workloads["long_repetitions"]
+        if not seed:
+            raise ValueError("Tokenizer produced an empty context fixture")
+        repetitions, remainder = divmod(target, len(seed))
+        workloads["near_capacity"] = seed * repetitions + seed[:remainder]
+    return workloads
+
+
+def local_model(selector: str) -> tuple[Path, str | None, str]:
+    candidate = Path(selector).expanduser()
+    if candidate.is_file():
+        return candidate.resolve(), None, candidate.name
+    for model in discovery.ollama_models(discovery.model_root()):
+        if model["tag"] == selector:
+            if len(model["gguf"]) != 1:
+                raise ValueError("Selected manifest does not have one available GGUF model layer")
+            layer = model["gguf"][0]
+            return discovery.model_root() / "blobs" / layer["blob"], layer["sha256"], selector
+    raise ValueError("Select an existing GGUF file or an exact tag from the discovery report")
+
+
