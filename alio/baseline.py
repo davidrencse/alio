@@ -147,3 +147,16 @@ def fixture_tokens(session: LlamaSession, methodology: dict[str, Any]) -> dict[s
     return workloads
 
 
+def local_model(selector: str) -> tuple[Path, str | None, str]:
+    candidate = Path(selector).expanduser()
+    if candidate.is_file():
+        return candidate.resolve(), None, candidate.name
+    for model in discovery.ollama_models(discovery.model_root()):
+        if model["tag"] == selector:
+            if len(model["gguf"]) != 1:
+                raise ValueError("Selected manifest does not have one available GGUF model layer")
+            layer = model["gguf"][0]
+            return discovery.model_root() / "blobs" / layer["blob"], layer["sha256"], selector
+    raise ValueError("Select an existing GGUF file or an exact tag from the discovery report")
+
+
