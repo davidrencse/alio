@@ -184,3 +184,34 @@ def monitor(session: LlamaSession, stopped: threading.Event, deadline: float, ce
         stopped.wait(0.8)
 
 
+def baseline_workloads(session: LlamaSession, methodology: dict[str, Any],
+                       expected: dict[str, list[int]]) -> dict[str, Any]:
+    sampling = Sampling(**methodology["sampling"])
+    candidate_microbatch = session.configuration.microbatch_tokens
+    record_divergence = (session.configuration.attention_cache_type != "f16" or
+                         candidate_microbatch != methodology.get("baseline_microbatch_tokens"))
+    workloads = {}
+    for name, tokens in fixture_tokens(session, methodology).items():
+        results = []
+        mismatches = 0
+        for iteration in range(methodology["warmups_per_workload"] + methodology["repeats_per_workload"]):
+            sample, output = session.complete(tokens, methodology["generation_tokens"], sampling)
+            if output != expected.setdefault(name, output):
+                if not record_divergence:
+                    raise ValueError(f"Greedy output token sequence differed for {name}")
+                mismatches += 1
+            if iteration >= methodology["warmups_per_workload"]:
+                results.append(sample)
+        fields = ("prefill_tokens_s", "decode_tokens_s", "ttft_ms", "request_ms")
+        summary = {field: {"p50": percentile([row[field] for row in results], 0.5),
+                           "p95": percentile([row[field] for row in results], 0.95)}
+                   for field in fields}
+        gaps = [gap for row in results for gap in row["token_event_gap_ms"]]
+        summary["token_event_gap_ms"] = {"p50": percentile(gaps, 0.5), "p95": percentile(gaps, 0.95)}
+        workloads[name] = {"samples": results, "summary": summary,
+                           "greedy_token_sequence_match": mismatches == 0}
+        if "attention_cache_types" in methodology or candidate_microbatch is not None:
+            workloads[name]["greedy_mismatches_including_warmup"] = mismatches
+    return workloads
+
+
