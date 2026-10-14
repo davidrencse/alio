@@ -160,3 +160,27 @@ def local_model(selector: str) -> tuple[Path, str | None, str]:
     raise ValueError("Select an existing GGUF file or an exact tag from the discovery report")
 
 
+def monitor(session: LlamaSession, stopped: threading.Event, deadline: float, ceiling: int,
+            initial: dict[str, Any], monitor_state: dict[str, Any]) -> None:
+    while not stopped.is_set():
+        try:
+            if time.monotonic() > deadline:
+                raise ValueError("Profile exceeded its wall-clock time budget")
+            current = discovery.pressure()
+            safe_pressure(current, initial)
+            rss = discovery.integer((discovery.probe("/bin/ps", "-o", "rss=", "-p",
+                                                        str(session.process.pid)) or "").strip())
+            monitor_state["samples"] += 1
+            if rss is not None:
+                monitor_state["rss_bytes"] = max(monitor_state["rss_bytes"], rss * 1024)
+                if rss * 1024 > ceiling:
+                    raise ValueError("Sampled process RSS exceeded the admission ceiling")
+            if monitor_state["samples"] % 5 == 0:
+                safe_thermal(discovery.thermal())
+        except (OSError, ValueError) as error:
+            monitor_state["error"] = str(error)
+            session.interrupt()
+            return
+        stopped.wait(0.8)
+
+
