@@ -215,3 +215,66 @@ def baseline_workloads(session: LlamaSession, methodology: dict[str, Any],
     return workloads
 
 
+def run_profile(adapter: LlamaCpp, configuration: ServerConfiguration, accepted: dict[str, Any],
+                methodology: dict[str, Any], expected: dict[str, list[int]], *,
+                objective: adaptive.Objective | None = None,
+                validated: dict[str, adaptive.ValidatedWorkload] | None = None,
+                trial: Callable[[LlamaSession], dict[str, Any]] | None = None) -> dict[str, Any]:
+    initial = discovery.pressure()
+    safe_pressure(initial, initial)
+    starting_thermal = discovery.thermal()
+    safe_thermal(starting_thermal)
+    state: dict[str, Any] = {"samples": 0, "rss_bytes": 0}
+    policy = None
+    with adapter.launch(configuration) as session:
+        stopped = threading.Event()
+        watchdog = threading.Thread(target=monitor, args=(
+            session, stopped, session.started + methodology["profile_timeout_s"],
+            accepted["ceiling_bytes"], initial, state), daemon=True)
+        watchdog.start()
+        try:
+            ready_seconds, setup = session.wait_ready()
+            parity_text = "def café(x):\n    return x + 1\n"
+            parity_ids = session.tokenize(parity_text, add_special=False)
+            if not parity_ids or session.detokenize(parity_ids) != parity_text:
+                raise ValueError("Tokenizer round-trip failed")
+            if objective:
+                policy = adaptive.PrefixPolicy(objective, validated or {}, session)
+            if (configuration.microbatch_tokens is not None and
+                    setup["settings_from_startup_log"].get("n_ubatch") != configuration.microbatch_tokens):
+                raise ValueError("Native runtime did not apply the requested microbatch size")
+            if trial:
+                workloads = trial(session)
+            elif "prefix_tokens" in methodology:
+                workloads = prefix.workloads(session, methodology, expected, policy)
+            elif "ngram_candidates" in methodology:
+                workloads = speculation.workloads(session, methodology, expected)
+            else:
+                workloads = baseline_workloads(session, methodology, expected)
+            checkpoints = (session.checkpoint_observations()
+                           if configuration.context_checkpoints else None)
+        except (OSError, ValueError, http.client.HTTPException) as error:
+            if state.get("error"):
+                raise ValueError(state["error"]) from error
+            if isinstance(error, ValueError):
+                raise
+            raise ValueError(f"Native inference interrupted ({type(error).__name__})") from error
+        finally:
+            stopped.set()
+            watchdog.join()
+    if state.get("error") or state["samples"] < 2 or not state["rss_bytes"]:
+        raise ValueError(state.get("error", "Insufficient memory observations"))
+    ending = discovery.pressure()
+    safe_pressure(ending, initial)
+    ending_thermal = discovery.thermal()
+    safe_thermal(ending_thermal)
+    logged_flags = adaptive.flag_identity(configuration)
+    return {"flags": logged_flags, "admission": accepted, "startup_to_ready_s": ready_seconds, "backend": setup,
+            "tokenizer_round_trip": True, "workloads": workloads,
+            **({"checkpoints": checkpoints} if checkpoints is not None else {}),
+            **({"policy": policy.record()} if policy else {}),
+            "monitoring": {"before": initial, "after": ending, "samples": state["samples"],
+                           "sampled_peak_process_rss_bytes": state["rss_bytes"],
+                           "thermal_before": starting_thermal, "thermal_after": ending_thermal}}
+
+
