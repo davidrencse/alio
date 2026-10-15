@@ -278,3 +278,20 @@ def run_profile(adapter: LlamaCpp, configuration: ServerConfiguration, accepted:
                            "thermal_before": starting_thermal, "thermal_after": ending_thermal}}
 
 
+def readmit(server: str, budget: dict[str, Any], baseline_pressure: dict[str, Any],
+            timeout_s: int) -> dict[str, Any]:
+    began = time.monotonic()
+    while True:
+        snapshot = discovery.host(server)
+        safe_pressure(snapshot["memory_pressure"], baseline_pressure)
+        try:
+            accepted = admission(snapshot, budget)
+        except InsufficientMemory:
+            if time.monotonic() - began >= timeout_s:
+                raise
+            time.sleep(1)
+        else:
+            accepted["elapsed_recheck_s"] = time.monotonic() - began
+            return accepted
+
+
