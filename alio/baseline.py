@@ -295,3 +295,32 @@ def readmit(server: str, budget: dict[str, Any], baseline_pressure: dict[str, An
             return accepted
 
 
+def assess_microbatch(profiles: dict[str, Any], method: dict[str, Any]) -> dict[str, Any]:
+    reference_name = f"microbatch_{method['baseline_microbatch_tokens']}"
+    reference = profiles[reference_name]["workloads"]
+    scores = {}
+    for name, profile in profiles.items():
+        if name == reference_name:
+            continue
+        outcomes = {}
+        for fixture, workload in profile["workloads"].items():
+            cold = reference[fixture]["summary"]
+            trial = workload["summary"]
+            outcomes[fixture] = {
+                "ttft_reduction_fraction": 1 - trial["ttft_ms"]["p50"] / cold["ttft_ms"]["p50"],
+                "request_latency_reduction_fraction": 1 - trial["request_ms"]["p50"] / cold["request_ms"]["p50"],
+                "greedy_token_sequence_match": workload["greedy_token_sequence_match"],
+            }
+        scores[name] = outcomes
+    threshold = method["minimum_prefill_gain"]
+    eligible = {}
+    for fixture in reference:
+        accepted = [(name, cases[fixture]["ttft_reduction_fraction"]) for name, cases in scores.items()
+                    if cases[fixture]["greedy_token_sequence_match"] and
+                    cases[fixture]["ttft_reduction_fraction"] >= threshold and
+                    cases[fixture]["request_latency_reduction_fraction"] > 0]
+        if accepted:
+            eligible[fixture] = max(accepted, key=lambda candidate: candidate[1])[0]
+    return {"reference": reference_name, "candidates": scores, "eligible_for_independent_repeat": eligible}
+
+
