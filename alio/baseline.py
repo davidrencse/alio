@@ -160,3 +160,167 @@ def local_model(selector: str) -> tuple[Path, str | None, str]:
     raise ValueError("Select an existing GGUF file or an exact tag from the discovery report")
 
 
+def monitor(session: LlamaSession, stopped: threading.Event, deadline: float, ceiling: int,
+            initial: dict[str, Any], monitor_state: dict[str, Any]) -> None:
+    while not stopped.is_set():
+        try:
+            if time.monotonic() > deadline:
+                raise ValueError("Profile exceeded its wall-clock time budget")
+            current = discovery.pressure()
+            safe_pressure(current, initial)
+            rss = discovery.integer((discovery.probe("/bin/ps", "-o", "rss=", "-p",
+                                                        str(session.process.pid)) or "").strip())
+            monitor_state["samples"] += 1
+            if rss is not None:
+                monitor_state["rss_bytes"] = max(monitor_state["rss_bytes"], rss * 1024)
+                if rss * 1024 > ceiling:
+                    raise ValueError("Sampled process RSS exceeded the admission ceiling")
+            if monitor_state["samples"] % 5 == 0:
+                safe_thermal(discovery.thermal())
+        except (OSError, ValueError) as error:
+            monitor_state["error"] = str(error)
+            session.interrupt()
+            return
+        stopped.wait(0.8)
+
+
+def baseline_workloads(session: LlamaSession, methodology: dict[str, Any],
+                       expected: dict[str, list[int]]) -> dict[str, Any]:
+    sampling = Sampling(**methodology["sampling"])
+    candidate_microbatch = session.configuration.microbatch_tokens
+    record_divergence = (session.configuration.attention_cache_type != "f16" or
+                         candidate_microbatch != methodology.get("baseline_microbatch_tokens"))
+    workloads = {}
+    for name, tokens in fixture_tokens(session, methodology).items():
+        results = []
+        mismatches = 0
+        for iteration in range(methodology["warmups_per_workload"] + methodology["repeats_per_workload"]):
+            sample, output = session.complete(tokens, methodology["generation_tokens"], sampling)
+            if output != expected.setdefault(name, output):
+                if not record_divergence:
+                    raise ValueError(f"Greedy output token sequence differed for {name}")
+                mismatches += 1
+            if iteration >= methodology["warmups_per_workload"]:
+                results.append(sample)
+        fields = ("prefill_tokens_s", "decode_tokens_s", "ttft_ms", "request_ms")
+        summary = {field: {"p50": percentile([row[field] for row in results], 0.5),
+                           "p95": percentile([row[field] for row in results], 0.95)}
+                   for field in fields}
+        gaps = [gap for row in results for gap in row["token_event_gap_ms"]]
+        summary["token_event_gap_ms"] = {"p50": percentile(gaps, 0.5), "p95": percentile(gaps, 0.95)}
+        workloads[name] = {"samples": results, "summary": summary,
+                           "greedy_token_sequence_match": mismatches == 0}
+        if "attention_cache_types" in methodology or candidate_microbatch is not None:
+            workloads[name]["greedy_mismatches_including_warmup"] = mismatches
+    return workloads
+
+
+def run_profile(adapter: LlamaCpp, configuration: ServerConfiguration, accepted: dict[str, Any],
+                methodology: dict[str, Any], expected: dict[str, list[int]], *,
+                objective: adaptive.Objective | None = None,
+                validated: dict[str, adaptive.ValidatedWorkload] | None = None,
+                trial: Callable[[LlamaSession], dict[str, Any]] | None = None) -> dict[str, Any]:
+    initial = discovery.pressure()
+    safe_pressure(initial, initial)
+    starting_thermal = discovery.thermal()
+    safe_thermal(starting_thermal)
+    state: dict[str, Any] = {"samples": 0, "rss_bytes": 0}
+    policy = None
+    with adapter.launch(configuration) as session:
+        stopped = threading.Event()
+        watchdog = threading.Thread(target=monitor, args=(
+            session, stopped, session.started + methodology["profile_timeout_s"],
+            accepted["ceiling_bytes"], initial, state), daemon=True)
+        watchdog.start()
+        try:
+            ready_seconds, setup = session.wait_ready()
+            parity_text = "def café(x):\n    return x + 1\n"
+            parity_ids = session.tokenize(parity_text, add_special=False)
+            if not parity_ids or session.detokenize(parity_ids) != parity_text:
+                raise ValueError("Tokenizer round-trip failed")
+            if objective:
+                policy = adaptive.PrefixPolicy(objective, validated or {}, session)
+            if (configuration.microbatch_tokens is not None and
+                    setup["settings_from_startup_log"].get("n_ubatch") != configuration.microbatch_tokens):
+                raise ValueError("Native runtime did not apply the requested microbatch size")
+            if trial:
+                workloads = trial(session)
+            elif "prefix_tokens" in methodology:
+                workloads = prefix.workloads(session, methodology, expected, policy)
+            elif "ngram_candidates" in methodology:
+                workloads = speculation.workloads(session, methodology, expected)
+            else:
+                workloads = baseline_workloads(session, methodology, expected)
+            checkpoints = (session.checkpoint_observations()
+                           if configuration.context_checkpoints else None)
+        except (OSError, ValueError, http.client.HTTPException) as error:
+            if state.get("error"):
+                raise ValueError(state["error"]) from error
+            if isinstance(error, ValueError):
+                raise
+            raise ValueError(f"Native inference interrupted ({type(error).__name__})") from error
+        finally:
+            stopped.set()
+            watchdog.join()
+    if state.get("error") or state["samples"] < 2 or not state["rss_bytes"]:
+        raise ValueError(state.get("error", "Insufficient memory observations"))
+    ending = discovery.pressure()
+    safe_pressure(ending, initial)
+    ending_thermal = discovery.thermal()
+    safe_thermal(ending_thermal)
+    logged_flags = adaptive.flag_identity(configuration)
+    return {"flags": logged_flags, "admission": accepted, "startup_to_ready_s": ready_seconds, "backend": setup,
+            "tokenizer_round_trip": True, "workloads": workloads,
+            **({"checkpoints": checkpoints} if checkpoints is not None else {}),
+            **({"policy": policy.record()} if policy else {}),
+            "monitoring": {"before": initial, "after": ending, "samples": state["samples"],
+                           "sampled_peak_process_rss_bytes": state["rss_bytes"],
+                           "thermal_before": starting_thermal, "thermal_after": ending_thermal}}
+
+
+def readmit(server: str, budget: dict[str, Any], baseline_pressure: dict[str, Any],
+            timeout_s: int) -> dict[str, Any]:
+    began = time.monotonic()
+    while True:
+        snapshot = discovery.host(server)
+        safe_pressure(snapshot["memory_pressure"], baseline_pressure)
+        try:
+            accepted = admission(snapshot, budget)
+        except InsufficientMemory:
+            if time.monotonic() - began >= timeout_s:
+                raise
+            time.sleep(1)
+        else:
+            accepted["elapsed_recheck_s"] = time.monotonic() - began
+            return accepted
+
+
+def assess_microbatch(profiles: dict[str, Any], method: dict[str, Any]) -> dict[str, Any]:
+    reference_name = f"microbatch_{method['baseline_microbatch_tokens']}"
+    reference = profiles[reference_name]["workloads"]
+    scores = {}
+    for name, profile in profiles.items():
+        if name == reference_name:
+            continue
+        outcomes = {}
+        for fixture, workload in profile["workloads"].items():
+            cold = reference[fixture]["summary"]
+            trial = workload["summary"]
+            outcomes[fixture] = {
+                "ttft_reduction_fraction": 1 - trial["ttft_ms"]["p50"] / cold["ttft_ms"]["p50"],
+                "request_latency_reduction_fraction": 1 - trial["request_ms"]["p50"] / cold["request_ms"]["p50"],
+                "greedy_token_sequence_match": workload["greedy_token_sequence_match"],
+            }
+        scores[name] = outcomes
+    threshold = method["minimum_prefill_gain"]
+    eligible = {}
+    for fixture in reference:
+        accepted = [(name, cases[fixture]["ttft_reduction_fraction"]) for name, cases in scores.items()
+                    if cases[fixture]["greedy_token_sequence_match"] and
+                    cases[fixture]["ttft_reduction_fraction"] >= threshold and
+                    cases[fixture]["request_latency_reduction_fraction"] > 0]
+        if accepted:
+            eligible[fixture] = max(accepted, key=lambda candidate: candidate[1])[0]
+    return {"reference": reference_name, "candidates": scores, "eligible_for_independent_repeat": eligible}
+
+
