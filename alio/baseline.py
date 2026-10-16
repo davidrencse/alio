@@ -336,3 +336,48 @@ def run_fresh_after_failure(adapter: LlamaCpp, configuration: ServerConfiguratio
                        methodology, expected, trial=trial)
 
 
+def recovery_probe(adapter: LlamaCpp, configuration: ServerConfiguration, server: str,
+                   budget: dict[str, Any], pressure: dict[str, Any], methodology: dict[str, Any],
+                   expected: dict[str, list[int]], identity: tuple[int, int, int, int, int],
+                   objective: adaptive.Objective, validated: dict[str, adaptive.ValidatedWorkload]
+                   ) -> dict[str, Any]:
+    sampling = Sampling(**methodology["sampling"])
+    generation = methodology["generation_tokens"]
+    interrupted = None
+    stopped_at = None
+
+    def fail_cached(session: LlamaSession) -> dict[str, Any]:
+        nonlocal interrupted, stopped_at
+        source, _ = prefix.fixtures(session, methodology)
+        session.complete(source, generation, sampling)
+        if not adaptive.PrefixPolicy(objective, validated, session).choose(session, source, source).use_cache:
+            raise ValueError("Recovery probe requires a validated exact replay")
+        interrupted = session.process
+        stopped_at = time.monotonic()
+        session.interrupt()
+        session.process.wait(timeout=5)
+        session.complete(source, generation, sampling, cache_prompt=True)
+        raise ValueError("Interrupted backend unexpectedly completed")
+
+    accepted = readmit(server, budget, pressure, methodology["reclaim_timeout_s"])
+    try:
+        run_profile(adapter, configuration, accepted, methodology, expected, trial=fail_cached)
+    except BackendFailure:
+        if interrupted is None or stopped_at is None or interrupted.poll() is None:
+            raise
+    else:
+        raise ValueError("Recovery probe did not observe a backend failure")
+
+    def fresh_retry(session: LlamaSession) -> dict[str, Any]:
+        source, _ = prefix.fixtures(session, methodology)
+        sample, tokens = session.complete(source, generation, sampling)
+        if tokens != expected["exact_replay"] or sample["cached_prompt_tokens"]:
+            raise ValueError("Fresh recovery request did not match the tuned reference")
+        return {"retry": sample}
+
+    fresh = run_fresh_after_failure(adapter, configuration, server, budget, pressure, methodology,
+                                   expected, identity, trial=fresh_retry)
+    return {"first_backend_reaped": True, "fresh_retry": fresh, "greedy_token_sequence_match": True,
+            "failure_to_verified_response_ms": (time.monotonic() - stopped_at) * 1000}
+
+
