@@ -324,3 +324,15 @@ def assess_microbatch(profiles: dict[str, Any], method: dict[str, Any]) -> dict[
     return {"reference": reference_name, "candidates": scores, "eligible_for_independent_repeat": eligible}
 
 
+def run_fresh_after_failure(adapter: LlamaCpp, configuration: ServerConfiguration, server: str,
+                            budget: dict[str, Any], pressure: dict[str, Any], methodology: dict[str, Any],
+                            expected: dict[str, list[int]], identity: tuple[int, int, int, int, int], *,
+                            trial: Callable[[LlamaSession], dict[str, Any]] | None = None) -> dict[str, Any]:
+    fresh_budget = {key: value for key, value in budget.items() if key != "checkpoint_allowance_bytes"}
+    accepted = readmit(server, fresh_budget, pressure, methodology["reclaim_timeout_s"])
+    if gguf.signature(configuration.model) != identity:
+        raise ValueError("Model changed before the fresh retry")
+    return run_profile(adapter, replace(configuration, context_checkpoints=0), accepted,
+                       methodology, expected, trial=trial)
+
+
