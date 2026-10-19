@@ -324,3 +324,251 @@ def assess_microbatch(profiles: dict[str, Any], method: dict[str, Any]) -> dict[
     return {"reference": reference_name, "candidates": scores, "eligible_for_independent_repeat": eligible}
 
 
+def run_fresh_after_failure(adapter: LlamaCpp, configuration: ServerConfiguration, server: str,
+                            budget: dict[str, Any], pressure: dict[str, Any], methodology: dict[str, Any],
+                            expected: dict[str, list[int]], identity: tuple[int, int, int, int, int], *,
+                            trial: Callable[[LlamaSession], dict[str, Any]] | None = None) -> dict[str, Any]:
+    fresh_budget = {key: value for key, value in budget.items() if key != "checkpoint_allowance_bytes"}
+    accepted = readmit(server, fresh_budget, pressure, methodology["reclaim_timeout_s"])
+    if gguf.signature(configuration.model) != identity:
+        raise ValueError("Model changed before the fresh retry")
+    return run_profile(adapter, replace(configuration, context_checkpoints=0), accepted,
+                       methodology, expected, trial=trial)
+
+
+def recovery_probe(adapter: LlamaCpp, configuration: ServerConfiguration, server: str,
+                   budget: dict[str, Any], pressure: dict[str, Any], methodology: dict[str, Any],
+                   expected: dict[str, list[int]], identity: tuple[int, int, int, int, int],
+                   objective: adaptive.Objective, validated: dict[str, adaptive.ValidatedWorkload]
+                   ) -> dict[str, Any]:
+    sampling = Sampling(**methodology["sampling"])
+    generation = methodology["generation_tokens"]
+    interrupted = None
+    stopped_at = None
+
+    def fail_cached(session: LlamaSession) -> dict[str, Any]:
+        nonlocal interrupted, stopped_at
+        source, _ = prefix.fixtures(session, methodology)
+        session.complete(source, generation, sampling)
+        if not adaptive.PrefixPolicy(objective, validated, session).choose(session, source, source).use_cache:
+            raise ValueError("Recovery probe requires a validated exact replay")
+        interrupted = session.process
+        stopped_at = time.monotonic()
+        session.interrupt()
+        session.process.wait(timeout=5)
+        session.complete(source, generation, sampling, cache_prompt=True)
+        raise ValueError("Interrupted backend unexpectedly completed")
+
+    accepted = readmit(server, budget, pressure, methodology["reclaim_timeout_s"])
+    try:
+        run_profile(adapter, configuration, accepted, methodology, expected, trial=fail_cached)
+    except BackendFailure:
+        if interrupted is None or stopped_at is None or interrupted.poll() is None:
+            raise
+    else:
+        raise ValueError("Recovery probe did not observe a backend failure")
+
+    def fresh_retry(session: LlamaSession) -> dict[str, Any]:
+        source, _ = prefix.fixtures(session, methodology)
+        sample, tokens = session.complete(source, generation, sampling)
+        if tokens != expected["exact_replay"] or sample["cached_prompt_tokens"]:
+            raise ValueError("Fresh recovery request did not match the tuned reference")
+        return {"retry": sample}
+
+    fresh = run_fresh_after_failure(adapter, configuration, server, budget, pressure, methodology,
+                                   expected, identity, trial=fresh_retry)
+    return {"first_backend_reaped": True, "fresh_retry": fresh, "greedy_token_sequence_match": True,
+            "failure_to_verified_response_ms": (time.monotonic() - stopped_at) * 1000}
+
+
+def execute(selector: str, backend: str, context: int | None = None,
+            near_capacity: bool = False, *,
+            experiment: Literal["methodology", "prefix_methodology", "precision_methodology",
+                                "adaptive_methodology", "speculation_methodology",
+                                "microbatch_methodology"] = "methodology",
+            objective: adaptive.Objective | None = None
+            ) -> dict[str, Any]:
+    server = shutil.which(backend)
+    if server is None:
+        raise ValueError("llama-server is missing")
+    runtime = discovery.runtime_version(server)
+    if not runtime or not runtime["version"]:
+        raise ValueError("Could not identify llama-server version")
+    verification = json.loads(CONTRACT.read_text())
+    method = verification[experiment]
+    adaptive_experiment = experiment == "adaptive_methodology"
+    prefix_reuse = experiment == "prefix_methodology" or adaptive_experiment
+    precision_experiment = experiment == "precision_methodology"
+    speculation_experiment = experiment == "speculation_methodology"
+    microbatch_experiment = experiment == "microbatch_methodology"
+    if context is not None:
+        candidates = json.loads((WORKSPACE / "project" / "specification.json").read_text())
+        if context not in candidates["candidate_context_lengths"]:
+            raise ValueError("Select a configured benchmark context length")
+        method["configured_context_tokens"] = context
+    if near_capacity:
+        method["near_capacity_prompt_tokens"] = (method["configured_context_tokens"]
+                                                 - method["generation_tokens"] - 1)
+    path, digest, label = local_model(selector)
+    hardware = discovery.host(server)
+    budget = model_budget(gguf.inspect(path), method["configured_context_tokens"],
+                          speculation_checkpoints=speculation_experiment)
+    if prefix_reuse:
+        add_checkpoint_budget(budget, method["context_checkpoints"])
+    admission(hardware, budget)
+    model, identity = gguf.identify(path, digest)
+    budget = model_budget(model, method["configured_context_tokens"],
+                          speculation_checkpoints=speculation_experiment)
+    if prefix_reuse:
+        add_checkpoint_budget(budget, method["context_checkpoints"])
+    hardware = discovery.host(server)
+    accepted = admission(hardware, budget)
+    threads = sum(group["physical_cores"] or 0 for group in hardware["cpu_core_groups"]
+                  if group["name"] in {"Performance", "Super"})
+    if not threads:
+        raise ValueError("Cannot derive a tuned thread reference from discovered CPU groups")
+    results = {}
+    expected: dict[str, list[int]] = {}
+    before = hardware["memory_pressure"]
+    adapter = LlamaCpp(server)
+    ngram_candidates = {}
+    microbatch_candidates = {}
+    if prefix_reuse:
+        candidate_name = "adaptive_prefix" if adaptive_experiment else "isolated_prefix"
+        profiles = [("prefix_disabled", threads, 0, "f16"),
+                    (candidate_name, threads, method["context_checkpoints"], "f16")]
+    elif precision_experiment:
+        profiles = [(precision, threads, 0, precision) for precision in method["attention_cache_types"]]
+    elif speculation_experiment:
+        for item in method["ngram_candidates"]:
+            configuration = NgramDraft(item["lookup_tokens"], item["draft_tokens"])
+            ngram_candidates[f"ngram_{configuration.lookup_tokens}_{configuration.draft_tokens}"] = configuration
+        profiles = [(name, threads, 0, "f16") for name in ("speculation_disabled", *ngram_candidates)]
+    elif microbatch_experiment:
+        sizes = [method["baseline_microbatch_tokens"], *method["microbatch_candidates"]]
+        microbatch_candidates = {f"microbatch_{size}": size for size in sizes}
+        profiles = [(name, threads, 0, "f16") for name in microbatch_candidates]
+    else:
+        profiles = [("default_under_controls", None, 0, "f16"), ("explicit_metal_threads", threads, 0, "f16")]
+    validated: dict[str, adaptive.ValidatedWorkload] = {}
+    recovery = None
+    rollback = None
+    for name, cpu_threads, checkpoints, precision in profiles:
+        profile_admission = readmit(server, budget, before, method["reclaim_timeout_s"])
+        if gguf.signature(path) != identity:
+            raise ValueError("Model changed between experiment phases")
+        configuration = ServerConfiguration(path.resolve(), profile_admission["device_id"],
+                                            method["configured_context_tokens"], method["inference_timeout_s"],
+                                            explicit_gpu_offload=cpu_threads is not None, cpu_threads=cpu_threads,
+                                            context_checkpoints=checkpoints, attention_cache_type=precision,
+                                            force_flash_attention=precision_experiment or microbatch_experiment,
+                                            ngram=ngram_candidates.get(name), metrics=speculation_experiment,
+                                            microbatch_tokens=microbatch_candidates.get(name))
+        policy_objective = objective if name == "adaptive_prefix" else None
+        if policy_objective:
+            evidence_root = (WORKSPACE / "evidence").resolve()
+            validation_paths = [(WORKSPACE / item).resolve() for item in method["validation_reports"]]
+            validated = adaptive.load_validation([item for item in validation_paths if item.is_relative_to(evidence_root)],
+                                                 policy_objective, model["sha256"], runtime["version"],
+                                                 hardware, configuration, method)
+            if not validated:
+                configuration = replace(configuration, context_checkpoints=0)
+        try:
+            results[name] = run_profile(adapter, configuration, profile_admission, method, expected,
+                                        objective=policy_objective, validated=validated)
+        except BackendFailure as error:
+            if configuration.ngram:
+                safe_pressure(discovery.pressure(), before)
+                safe_thermal(discovery.thermal())
+                results[name] = {"status": "backend_rejected", "error": str(error),
+                                 "flags": adaptive.flag_identity(configuration)}
+                continue
+            if not policy_objective or not configuration.context_checkpoints:
+                raise
+            rollback = {"reason": "backend_failure"}
+        else:
+            if policy_objective and results[name]["policy"]["rollback_reason"]:
+                rollback = {"reason": results[name]["policy"]["rollback_reason"]}
+            elif policy_objective and not adaptive.assess(results, set(validated))["passed"]:
+                rollback = {"reason": "acceptance_gate"}
+        if rollback:
+            rollback["fresh_profile"] = run_fresh_after_failure(
+                adapter, configuration, server, budget, before, method, expected, identity)
+            if not all(item["greedy_token_sequence_match"] for item in rollback["fresh_profile"]["workloads"].values()):
+                raise ValueError("Fresh fallback output differed from the tuned reference")
+            if name not in results:
+                break
+        if configuration.context_checkpoints and not rollback:
+            observed = results[name]["checkpoints"]
+            if (observed["max_retained"] > checkpoints or
+                    observed["max_checkpoint_mib"] * MIB > budget["checkpoint_allowance_bytes"] // (checkpoints + 1)):
+                raise ValueError("Observed checkpoint allocation exceeds the admitted envelope")
+        allocations = results[name]["backend"]["buffer_allocations_mib"]
+        if microbatch_experiment:
+            compute_mib = sum(row["mib"] for row in allocations["compute"] + allocations["output"])
+            if not 0 < compute_mib * MIB <= budget["runtime_overhead_allowance_bytes"]:
+                raise ValueError("Native compute and output buffers exceeded the admitted envelope")
+            results[name]["compute_and_output_mib"] = compute_mib
+        results[name]["memory_validation"] = {}
+        expected_buffers = {"kv": attention_bytes(budget, method["configured_context_tokens"], precision),
+                            "rs": budget["estimated_f32_recurrent_bytes"]}
+        for kind, expected_bytes in expected_buffers.items():
+            measured = sum(row["mib"] for row in allocations[kind])
+            if not measured or abs(measured - expected_bytes / MIB) > 0.02:
+                raise ValueError(f"Observed {kind} allocation disagrees with the qwen35 estimate")
+            results[name]["memory_validation"][kind] = {
+                "expected_mib": expected_bytes / MIB, "reported_mib": measured}
+        model_buffers = sum(row["mib"] for row in allocations["model"])
+        if not model_buffers:
+            raise ValueError("Backend did not report weight buffer allocations")
+        stored_weights = model["stored_tensor_region_bytes"] / MIB
+        results[name]["memory_validation"]["weights"] = {
+            "stored_tensor_region_mib": stored_weights, "reported_buffer_mib": model_buffers,
+            "reported_minus_stored_mib": model_buffers - stored_weights}
+        if policy_objective and not rollback and "exact_replay" in validated and method["probe_backend_failure"]:
+            recovery = recovery_probe(adapter, configuration, server, budget, before, method, expected,
+                                      identity, policy_objective, validated)
+    if gguf.signature(path) != identity:
+        raise ValueError("Model changed during benchmarking")
+    safe_pressure(discovery.pressure(), before)
+    comparison = prefix.assess(results) if prefix_reuse and not adaptive_experiment else None
+    controller_comparison = None
+    if adaptive_experiment:
+        controller_comparison = ({"selected": [], "passed": False, "rollback": rollback} if rollback else
+                                 adaptive.assess(results, set(validated)))
+        controller_comparison["recovery"] = recovery
+    precision_results = None
+    if precision_experiment:
+        f16 = results["f16"]["memory_validation"]
+        original_kv = f16["kv"]["reported_mib"]
+        original_cache = original_kv + f16["rs"]["reported_mib"]
+        precision_results = {
+            name: {"attention_kv_reduction_fraction": 1 - trial["memory_validation"]["kv"]["reported_mib"] / original_kv,
+                   "combined_cache_reduction_fraction": 1 - sum(
+                       trial["memory_validation"][key]["reported_mib"] for key in ("kv", "rs")) / original_cache,
+                   "greedy_token_sequence_match": all(
+                       case["greedy_token_sequence_match"] for case in trial["workloads"].values()),
+                   "promotion_status": "held_for_quality_validation"}
+            for name, trial in results.items() if name != "f16"
+        }
+    speculation_results = (speculation.assess(results, method["minimum_decode_gain"])
+                           if speculation_experiment else None)
+    microbatch_results = assess_microbatch(results, method) if microbatch_experiment else None
+    failed = any(item and not item["passed"] for item in (comparison, controller_comparison))
+    return {"schema_version": 1, "status": "rejected" if failed else "passed",
+            "completed_at_utc": discovery.now(),
+            **({"prefix_comparison": comparison} if comparison is not None else {}),
+            **({"adaptive_comparison": controller_comparison} if controller_comparison is not None else {}),
+            **({"precision_comparison": precision_results} if precision_results is not None else {}),
+            **({"speculation_comparison": speculation_results} if speculation_results is not None else {}),
+            **({"microbatch_comparison": microbatch_results} if microbatch_results is not None else {}),
+            "runtime": {**runtime, "adapter": "llama_cpp",
+                        "adapter_capabilities": sorted(adapter.capabilities())}, "hardware": hardware,
+            "model": {"selector": label, **model}, "methodology": method, "estimates": budget,
+            "admission": accepted, "profiles": results,
+            "limitations": ["Synthetic raw text completions",
+                            ("Near-capacity fixture uses repeated token IDs with one context position reserved"
+                             if near_capacity else "Context allocation verified; fixtures do not fill the context"),
+                            "Greedy token equality on fixtures is a smoke check", "Process RSS is sampled and is not total unified-memory use",
+                            "Token-event gaps are observed on the stream; multiple tokens may share one event",
+                            "Profiles executed in fixed order in one host session"]}
