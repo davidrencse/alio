@@ -1,0 +1,31 @@
+from __future__ import annotations
+
+import contextlib
+import hmac
+import http.client
+import json
+import math
+import os
+import re
+import signal
+import stat
+import tempfile
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+
+from . import baseline, discovery, gguf
+from .llama_cpp import LlamaCpp, LlamaSession, ServerConfiguration, json_object, valid_tokens
+
+MODEL_ID = "qwen3.5-9b-abliterated"
+CONTEXT = 32768
+GENERATION_LIMIT = 8192
+REQUEST_BYTES = 1 << 20
+RESPONSE_BYTES = 4 << 20
+MIN_PREFIX = 2048
+MAX_OPTIMIZED_PROMPT = 8192
+SESSION_HEADERS = ("x-opencode-session-id", "x-opencode-session", "x-session-id")
+
+
