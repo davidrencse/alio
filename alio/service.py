@@ -38,3 +38,12 @@ def shared_prefix(previous: list[int], current: list[int]) -> int:
     return count
 
 
+def owner_from(headers: Any) -> str | None:
+    session_ids = {value for header in SESSION_HEADERS for value in headers.get_all(header, [])}
+    if len(session_ids) == 1:
+        value = next(iter(session_ids))
+        if re.fullmatch(r"[A-Za-z0-9_.:-]{1,160}", value):
+            return value
+    return None
+
+
