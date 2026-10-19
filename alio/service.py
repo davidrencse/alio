@@ -29,3 +29,12 @@ MAX_OPTIMIZED_PROMPT = 8192
 SESSION_HEADERS = ("x-opencode-session-id", "x-opencode-session", "x-session-id")
 
 
+def shared_prefix(previous: list[int], current: list[int]) -> int:
+    count = 0
+    for left, right in zip(previous, current):
+        if left != right:
+            break
+        count += 1
+    return count
+
+
