@@ -80,3 +80,14 @@ def chat_request(body: dict[str, Any]) -> dict[str, Any]:
     return body
 
 
+def prompt_tokens(native: LlamaSession, body: dict[str, Any]) -> list[int]:
+    rendered = native.native_json("/apply-template", body).get("prompt")
+    if not isinstance(rendered, str):
+        raise ValueError("Native chat template did not render")
+    tokens = native.native_json("/tokenize", {"content": rendered, "add_special": True,
+                                               "parse_special": True}).get("tokens")
+    if not valid_tokens(tokens):
+        raise ValueError("Native tokenizer response was invalid")
+    return tokens
+
+
