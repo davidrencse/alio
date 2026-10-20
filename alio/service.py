@@ -29,3 +29,65 @@ MAX_OPTIMIZED_PROMPT = 8192
 SESSION_HEADERS = ("x-opencode-session-id", "x-opencode-session", "x-session-id")
 
 
+def shared_prefix(previous: list[int], current: list[int]) -> int:
+    count = 0
+    for left, right in zip(previous, current):
+        if left != right:
+            break
+        count += 1
+    return count
+
+
+def owner_from(headers: Any) -> str | None:
+    session_ids = {value for header in SESSION_HEADERS for value in headers.get_all(header, [])}
+    if len(session_ids) == 1:
+        value = next(iter(session_ids))
+        if re.fullmatch(r"[A-Za-z0-9_.:-]{1,160}", value):
+            return value
+    return None
+
+
+def chat_request(body: dict[str, Any]) -> dict[str, Any]:
+    if body.get("model") != MODEL_ID:
+        raise ValueError("Unknown local model")
+    messages = body.get("messages")
+    if not isinstance(messages, list) or not messages or len(messages) > 512:
+        raise ValueError("Supply a bounded list of chat messages")
+    for message in messages:
+        if not isinstance(message, dict):
+            raise ValueError("Invalid chat message")
+        content = message.get("content")
+        if isinstance(content, list) and any(
+            not isinstance(item, dict) or item.get("type") != "text" or not isinstance(item.get("text"), str)
+            for item in content
+        ):
+            raise ValueError("The local model endpoint supports text chat only")
+        if content is not None and not isinstance(content, (str, list)):
+            raise ValueError("Invalid message content")
+    if any(field in body for field in ("prompt", "cache_prompt", "id_slot", "n_predict", "chat_template",
+                                       "lora", "media", "attachments", "cache_reuse")):
+        raise ValueError("Unsupported native override on the chat endpoint")
+    choices = body.get("n", 1)
+    if type(choices) is not int or choices != 1:
+        raise ValueError("The local endpoint supports one completion at a time")
+    if type(body.get("stream", False)) is not bool:
+        raise ValueError("Invalid streaming setting")
+    limits = [body[name] for name in ("max_tokens", "max_completion_tokens") if name in body]
+    if any(type(value) is not int or not 1 <= value <= GENERATION_LIMIT for value in limits):
+        raise ValueError("Generation limit must be between 1 and 8192 tokens")
+    if not limits:
+        body["max_tokens"] = GENERATION_LIMIT
+    return body
+
+
+def prompt_tokens(native: LlamaSession, body: dict[str, Any]) -> list[int]:
+    rendered = native.native_json("/apply-template", body).get("prompt")
+    if not isinstance(rendered, str):
+        raise ValueError("Native chat template did not render")
+    tokens = native.native_json("/tokenize", {"content": rendered, "add_special": True,
+                                               "parse_special": True}).get("tokens")
+    if not valid_tokens(tokens):
+        raise ValueError("Native tokenizer response was invalid")
+    return tokens
+
+
