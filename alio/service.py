@@ -91,3 +91,9 @@ def prompt_tokens(native: LlamaSession, body: dict[str, Any]) -> list[int]:
     return tokens
 
 
+def erase_slot(native: LlamaSession) -> None:
+    result = native.native_json("/slots/0?action=erase", {})
+    if result.get("id_slot") != 0 or type(result.get("n_erased")) is not int or result["n_erased"] < 0:
+        raise ValueError("Native slot erasure was not confirmed")
+
+
