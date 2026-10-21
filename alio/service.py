@@ -97,3 +97,37 @@ def erase_slot(native: LlamaSession) -> None:
         raise ValueError("Native slot erasure was not confirmed")
 
 
+def warmup_calibration(native: LlamaSession) -> dict[str, Any]:
+    source = "def square(x):\n    return x * x\n\n"
+    observations = []
+    for expected_tokens in (2600, 7000):
+        repetitions = expected_tokens * 16 // len(native.tokenize(source * 16, add_special=False))
+        body = {
+            "model": MODEL_ID, "max_tokens": 16, "temperature": 0, "seed": 42,
+            "chat_template_kwargs": {"enable_thinking": False},
+            "messages": [{"role": "user", "content": source * repetitions +
+                          "\nReply with exactly the word READY and no explanation."}],
+        }
+        tokens = prompt_tokens(native, body)
+        if not MIN_PREFIX <= len(tokens) <= MAX_OPTIMIZED_PROMPT:
+            return {"enabled": False, "reason": "calibration_prompt_outside_bounds"}
+        measures = []
+        for reuse in (False, True):
+            response = native.native_json("/v1/chat/completions", {**body, "cache_prompt": reuse})
+            message = response["choices"][0]["message"]
+            timing = response["timings"]
+            measures.append((message.get("content"), timing))
+        cold, warm = measures
+        valid = (
+            isinstance(cold[0], str) and cold[0].strip().upper() == "READY" and cold[0] == warm[0] and
+            cold[1]["cache_n"] == 0 and 0 < warm[1]["cache_n"] <= len(tokens) and
+            cold[1]["prompt_n"] == warm[1]["prompt_n"] + warm[1]["cache_n"] == len(tokens) and
+            warm[1]["prompt_ms"] < cold[1]["prompt_ms"] * 0.85
+        )
+        observations.append({"prompt_tokens": len(tokens), "cached_tokens": warm[1]["cache_n"],
+                             "cold_prefill_ms": cold[1]["prompt_ms"],
+                             "cached_prefill_ms": warm[1]["prompt_ms"], "passed": valid})
+        erase_slot(native)
+    return {"enabled": all(row["passed"] for row in observations), "cases": observations}
+
+
