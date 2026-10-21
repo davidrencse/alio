@@ -131,3 +131,63 @@ def warmup_calibration(native: LlamaSession) -> dict[str, Any]:
     return {"enabled": all(row["passed"] for row in observations), "cases": observations}
 
 
+class ServiceState:
+    def __init__(self, native: LlamaSession, api_key: str, calibration: dict[str, Any],
+                 startup: dict[str, Any], monitor: dict[str, Any]) -> None:
+        self.native = native
+        self.api_key = api_key
+        self.calibration = calibration
+        self.startup = startup
+        self.monitor = monitor
+        self.busy = threading.Lock()
+        self.admitted_requests = threading.BoundedSemaphore(3)
+        self.owner: str | None = None
+        self.tokens: list[int] = []
+        self.dirty = False
+        self.completed = 0
+        self.cache_requests = 0
+        self.cached_tokens = 0
+        self.scoped_requests = 0
+        self.active_request: dict[str, Any] | None = None
+        self.last_request: dict[str, Any] | None = None
+
+    def prepare(self, body: dict[str, Any], owner: str | None) -> tuple[list[int], int]:
+        if self.dirty and (owner is None or owner != self.owner or not self.tokens):
+            erase_slot(self.native)
+            self.dirty = False
+        tokens = prompt_tokens(self.native, body) if owner and self.calibration["enabled"] else []
+        common = shared_prefix(self.tokens, tokens) if owner and owner == self.owner else 0
+        validated_max = max((case["prompt_tokens"] for case in self.calibration.get("cases", [])), default=0)
+        reusable = common if MIN_PREFIX <= common and len(tokens) <= validated_max else 0
+        self.owner = None
+        self.tokens = []
+        self.dirty = True
+        body["cache_prompt"] = reusable > 0
+        return tokens, reusable
+
+    def finish(self, owner: str | None, tokens: list[int], reusable: int,
+               timings: dict[str, Any]) -> None:
+        cached = timings.get("cache_n")
+        valid = type(cached) is int and 0 <= cached <= reusable
+        if valid:
+            self.owner = owner
+            self.tokens = tokens
+        elif reusable:
+            self.calibration = {**self.calibration, "enabled": False, "reason": "invalid_native_cache_counter"}
+        self.completed += 1
+        self.scoped_requests += int(owner is not None)
+        self.cache_requests += int(reusable > 0)
+        self.cached_tokens += cached if valid else 0
+
+    def status(self) -> dict[str, Any]:
+        return {
+            "model": MODEL_ID, "context_tokens": CONTEXT,
+            "ready": self.native.process.poll() is None and not self.monitor.get("error"),
+            "startup": self.startup, "prefix_calibration": self.calibration,
+            "completed_requests": self.completed, "scoped_requests": self.scoped_requests,
+            "cache_requests": self.cache_requests, "cached_tokens": self.cached_tokens,
+            "guard_error": self.monitor.get("error"),
+            "active_request": self.active_request, "last_request": self.last_request,
+        }
+
+
