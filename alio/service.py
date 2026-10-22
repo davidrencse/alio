@@ -191,3 +191,189 @@ class ServiceState:
         }
 
 
+def request_handler(state: ServiceState) -> type[BaseHTTPRequestHandler]:
+    class Handler(BaseHTTPRequestHandler):
+        def setup(self) -> None:
+            self.request.settimeout(15)
+            super().setup()
+
+        def log_message(self, format: str, *args: Any) -> None:
+            return
+
+        def send_json(self, status: int, value: dict[str, Any]) -> None:
+            data = json.dumps(value, allow_nan=False).encode()
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(data)
+
+        def fail(self, status: int, message: str) -> None:
+            self.send_json(status, {"error": {"message": message, "type": "alio_error", "code": status}})
+
+        def authenticated(self) -> bool:
+            header = self.headers.get("Authorization", "").encode("utf-8")
+            if hmac.compare_digest(header, b"Bearer " + state.api_key.encode("ascii")):
+                return True
+            self.fail(401, "Local ALIO authentication required")
+            return False
+
+        def do_GET(self) -> None:
+            if not self.authenticated():
+                return
+            status = state.status()
+            if self.path == "/health":
+                self.send_json(200 if status["ready"] else 503, {"status": "ok" if status["ready"] else "unavailable"})
+            elif self.path == "/alio/status":
+                self.send_json(200, status)
+            elif self.path == "/v1/models" and status["ready"]:
+                self.send_json(200, {"object": "list", "data": [
+                    {"id": MODEL_ID, "object": "model", "owned_by": "alio", "created": 0}]})
+            elif self.path == "/v1/models":
+                self.fail(503, "ALIO backend is unavailable")
+            else:
+                self.fail(404, "Unknown ALIO endpoint")
+
+        def do_POST(self) -> None:
+            if not self.authenticated():
+                return
+            if self.path != "/v1/chat/completions":
+                self.fail(404, "Unknown ALIO endpoint")
+                return
+            if not state.status()["ready"]:
+                self.fail(503, "ALIO backend is unavailable")
+                return
+            lengths = self.headers.get_all("Content-Length", [])
+            if (len(lengths) != 1 or not re.fullmatch(r"[0-9]{1,8}", lengths[0]) or
+                    self.headers.get("Transfer-Encoding") is not None):
+                self.fail(400, "Expected one bounded Content-Length")
+                return
+            size = int(lengths[0])
+            if not 0 < size <= REQUEST_BYTES:
+                self.fail(413, "Request body exceeds the local limit")
+                return
+            if not state.admitted_requests.acquire(blocking=False):
+                self.fail(429, "The bounded local request queue is full")
+                return
+            if not state.busy.acquire(timeout=60):
+                state.admitted_requests.release()
+                self.fail(503, "Timed out waiting for the local inference slot")
+                return
+            try:
+                try:
+                    body = chat_request(json_object(self.rfile.read(size)))
+                except ValueError as error:
+                    self.fail(400, str(error))
+                    return
+                except TimeoutError:
+                    self.fail(408, "Timed out reading the request")
+                    return
+                owner = owner_from(self.headers)
+                state.active_request = {
+                    "started_at": time.monotonic(),
+                    "body_bytes": size,
+                    "stream": body.get("stream") is True,
+                    "max_tokens": body.get("max_tokens", body.get("max_completion_tokens")),
+                    "message_count": len(body["messages"]),
+                    "body_fields": sorted(body),
+                    "stop_count": len(body.get("stop", [])) if isinstance(body.get("stop", []), list) else None,
+                    "template_thinking": body.get("chat_template_kwargs", {}).get("enable_thinking")
+                    if isinstance(body.get("chat_template_kwargs"), dict) else None,
+                    "temperature": body.get("temperature"),
+                    "reasoning_effort": body.get("reasoning_effort"),
+                    "tool_count": len(body.get("tools", [])) if isinstance(body.get("tools", []), list) else -1,
+                    "owner_present": owner is not None,
+                    "session_header_names": sorted(header.lower() for header in SESSION_HEADERS
+                                                    if self.headers.get_all(header)),
+                }
+                sent = False
+                try:
+                    tokens, cache = state.prepare(body, owner)
+                    with contextlib.closing(state.native.native_connection()) as connection:
+                        response = state.native.native_request(connection, self.path, body)
+                        if response.status != 200:
+                            self.fail(response.status, "The local model could not complete this request")
+                            return
+                        if response.headers.get_content_type() == "text/event-stream":
+                            self.send_response(200)
+                            self.send_header("Content-Type", "text/event-stream")
+                            self.send_header("Connection", "close")
+                            self.end_headers()
+                            sent = True
+                            timings = self.relay(response)
+                        else:
+                            data = response.read(RESPONSE_BYTES + 1)
+                            if len(data) > RESPONSE_BYTES:
+                                raise ValueError("Native response exceeded the configured limit")
+                            reply = json_object(data)
+                            timings = reply.get("timings", {})
+                            sent = True
+                            self.send_json(200, reply)
+                    state.finish(owner, tokens, cache, timings if isinstance(timings, dict) else {})
+                    state.last_request = {
+                        "elapsed_seconds": round(time.monotonic() - state.active_request["started_at"], 3),
+                        "request_fields": state.active_request["body_fields"],
+                        "stop_count": state.active_request["stop_count"],
+                        "template_thinking": state.active_request["template_thinking"],
+                        "temperature": state.active_request["temperature"],
+                        "native_prompt_tokens": timings.get("prompt_n"),
+                        "native_cached_tokens": timings.get("cache_n"),
+                        "native_prompt_ms": timings.get("prompt_ms"),
+                        "native_decode_ms": timings.get("predicted_ms"),
+                        "response_streamed": body.get("stream") is True,
+                        "stream_content_bytes": timings.get("stream_content_bytes"),
+                        "stream_reasoning_bytes": timings.get("stream_reasoning_bytes"),
+                        "stream_tool_call_count": timings.get("stream_tool_call_count"),
+                        "finish_reason": timings.get("finish_reason"),
+                    }
+                except (OSError, ValueError, http.client.HTTPException):
+                    state.owner = None
+                    state.tokens = []
+                    state.dirty = True
+                    if not sent:
+                        self.fail(502, "Local inference was interrupted")
+            finally:
+                state.active_request = None
+                state.busy.release()
+                state.admitted_requests.release()
+
+        def relay(self, response: http.client.HTTPResponse) -> dict[str, Any]:
+            timings: dict[str, Any] = {"stream_content_bytes": 0, "stream_reasoning_bytes": 0,
+                                      "stream_tool_call_count": 0}
+            total = 0
+            while line := response.readline(REQUEST_BYTES + 1):
+                total += len(line)
+                if len(line) > REQUEST_BYTES or total > RESPONSE_BYTES:
+                    raise ValueError("Native stream exceeded the response limit")
+                self.wfile.write(line)
+                if line.startswith(b"data:"):
+                    content = line[5:].strip()
+                    if content == b"[DONE]":
+                        self.wfile.write(b"\n")
+                        return timings
+                    event = json_object(content)
+                    choices = event.get("choices", [])
+                    if choices and isinstance(choices[0], dict):
+                        delta = choices[0].get("delta", {})
+                        if isinstance(delta, dict):
+                            text = delta.get("content")
+                            reasoning = delta.get("reasoning_content")
+                            calls = delta.get("tool_calls", [])
+                            timings["stream_content_bytes"] += (
+                                len(text.encode()) if isinstance(text, str) else 0)
+                            timings["stream_reasoning_bytes"] += (
+                                len(reasoning.encode()) if isinstance(reasoning, str) else 0)
+                            timings["stream_tool_call_count"] = max(
+                                timings["stream_tool_call_count"], len(calls) if isinstance(calls, list) else 0)
+                        reason = choices[0].get("finish_reason")
+                        if isinstance(reason, str):
+                            timings["finish_reason"] = reason
+                    timing = event.get("timings")
+                    if isinstance(timing, dict):
+                        timings.update(timing)
+            raise ValueError("Native stream ended before completion")
+
+    return Handler
+
+
