@@ -404,3 +404,78 @@ class LocalServer(ThreadingHTTPServer):
         return
 
 
+def serve(selector: str, backend: str, port: int, key_file: Path, *, log_file: Path) -> None:
+    info = key_file.stat()
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+        raise ValueError("ALIO key file must be owned by this user with private permissions")
+    with key_file.open() as stream:
+        key = stream.read(128).strip()
+    if not re.fullmatch(r"[A-Za-z0-9_\-]{32,96}", key):
+        raise ValueError("ALIO key file is invalid")
+    reference = json.loads((baseline.WORKSPACE / "evidence" / "m4-microbatch.json").read_text())
+    model_path, digest, _ = baseline.local_model(selector)
+    if digest != reference["model"]["sha256"]:
+        raise ValueError("The service requires the manifest for the verified Qwen3.5 GGUF")
+    version = discovery.runtime_version(backend)
+    if version is None or version["version"] != reference["runtime"]["version"]:
+        raise ValueError("Installed llama.cpp does not match the verified runtime")
+    hardware = discovery.host(backend)
+    budget = baseline.model_budget(gguf.inspect(model_path), CONTEXT)
+    budget["checkpoint_allowance_bytes"] = 3 * (budget["estimated_f32_recurrent_bytes"] + baseline.MIB)
+    admitted = baseline.admission(hardware, budget)
+    model, identity = gguf.identify(model_path, digest)
+    started = discovery.pressure()
+    baseline.safe_pressure(started, hardware["memory_pressure"])
+    threads = sum(group["physical_cores"] or 0 for group in hardware["cpu_core_groups"]
+                  if group["name"] in ("Performance", "Super"))
+    with tempfile.TemporaryDirectory(prefix="alio-slot-actions-") as private_slot_path:
+        os.chmod(private_slot_path, 0o500)
+        config = ServerConfiguration(model_path.resolve(), admitted["device_id"], CONTEXT, 180,
+                                     explicit_gpu_offload=True, cpu_threads=threads,
+                                     context_checkpoints=2, force_flash_attention=True, chat_model=MODEL_ID,
+                                     slot_actions=Path(private_slot_path))
+        adapter = LlamaCpp(backend)
+        lock = threading.Event()
+        monitor: dict[str, Any] = {"samples": 0, "rss_bytes": 0}
+        if gguf.signature(config.model) != identity:
+            raise ValueError("Model changed before service startup")
+        with adapter.launch(config) as session:
+            watcher = threading.Thread(target=baseline.monitor, daemon=True, args=(
+                session, lock, math.inf, admitted["ceiling_bytes"], started, monitor))
+            watcher.start()
+            try:
+                _, native = session.wait_ready()
+                if math.fabs(sum(row["mib"] for row in native["buffer_allocations_mib"]["rs"])
+                             - budget["estimated_f32_recurrent_bytes"] / baseline.MIB) > 0.02:
+                    raise ValueError("Unexpected native recurrent-state allocation")
+                checkpoints = None
+                try:
+                    calibration = warmup_calibration(session)
+                    checkpoints = session.checkpoint_observations()
+                    if checkpoints["max_retained"] > 2 or checkpoints["max_checkpoint_mib"] > (
+                            budget["estimated_f32_recurrent_bytes"] / baseline.MIB + 1):
+                        raise ValueError("Native checkpoint allocation exceeded the calibrated envelope")
+                except (OSError, ValueError, KeyError, http.client.HTTPException) as error:
+                    erase_slot(session)
+                    calibration = {"enabled": False, "reason": "chat_calibration_failed",
+                                   "error_type": type(error).__name__,
+                                   "stage": "checkpoints" if checkpoints is not None else "warmup",
+                                   "checkpoint_observations": checkpoints}
+                if monitor.get("error"):
+                    raise ValueError(monitor["error"])
+                startup = {"model_sha256": model["sha256"], "llama_cpp": version["version"],
+                           "admission": admitted, "started_at_utc": discovery.now(), "pid": os.getpid()}
+                state = ServiceState(session, key, calibration, startup, monitor)
+                with LocalServer(port, request_handler(state)) as httpd:
+                    def shutdown(signum: int, frame: Any) -> None:
+                        threading.Thread(target=httpd.shutdown, daemon=True).start()
+
+                    signal.signal(signal.SIGTERM, shutdown)
+                    signal.signal(signal.SIGINT, shutdown)
+                    with log_file.open("a") as log:
+                        json.dump(state.status(), log, allow_nan=False)
+                        log.write("\n")
+                    httpd.serve_forever(poll_interval=0.2)
+            finally:
+                lock.set()
+                watcher.join()
