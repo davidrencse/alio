@@ -116,3 +116,45 @@ class TerminalClient:
                           time.monotonic() - started, first, timings)
 
 
+def run(key_file: Path, port: int, prompt: str | None, max_tokens: int,
+        thinking: bool, timeout: float, show_reasoning: bool) -> None:
+    client = TerminalClient(key_file.expanduser(), port, timeout)
+    messages: list[dict[str, Any]] = []
+    interactive = prompt is None and sys.stdin.isatty()
+    if prompt is None and not interactive:
+        prompt = sys.stdin.read(REQUEST_BYTES + 1)
+    while True:
+        if interactive:
+            try:
+                prompt = input("you> ")
+            except EOFError:
+                return
+            if prompt.strip() in ("/quit", "/exit"):
+                return
+            if prompt.strip() == "/new":
+                messages.clear()
+                client.session = secrets.token_hex(24)
+                continue
+        if not prompt or not prompt.strip():
+            if interactive:
+                continue
+            raise ValueError("Supply a nonempty prompt")
+        candidate = [*messages, {"role": "user", "content": prompt}]
+        def emit(chunk: str) -> None:
+            print(chunk, end="", flush=True)
+        def thought(chunk: str) -> None:
+            print(chunk, end="", file=sys.stderr, flush=True)
+        result = client.complete(candidate, max_tokens=max_tokens, thinking=thinking,
+                                 on_text=emit, on_reasoning=thought if show_reasoning else None)
+        print()
+        print(json.dumps({"elapsed_seconds": round(result.elapsed_seconds, 3),
+                          "first_text_seconds": round(result.first_text_seconds, 3)
+                          if result.first_text_seconds is not None else None,
+                          "finish_reason": result.finish_reason,
+                          "timings": result.timings}), file=sys.stderr)
+        if not interactive:
+            return
+        assistant: dict[str, Any] = {"role": "assistant", "content": result.text}
+        if result.reasoning:
+            assistant["reasoning_content"] = result.reasoning
+        messages = [*candidate, assistant]
