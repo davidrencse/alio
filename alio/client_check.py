@@ -24,3 +24,12 @@ def function_matches(text: str, expected: str) -> bool:
         return False
 
 
+def status(client: TerminalClient) -> dict[str, Any]:
+    with contextlib.closing(http.client.HTTPConnection('127.0.0.1', client.port, timeout=5)) as connection:
+        connection.request('GET', '/alio/status', headers={'Authorization': 'Bearer ' + client.key})
+        response = connection.getresponse()
+        if response.status != 200:
+            raise ValueError('Local status unavailable')
+        return json.loads(response.read())
+
+
