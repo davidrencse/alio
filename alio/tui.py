@@ -1,0 +1,21 @@
+from __future__ import annotations
+
+import contextlib
+import curses
+import http.client
+import json
+import os
+import queue
+import re
+import subprocess
+import tempfile
+import threading
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+
+STATE = Path.home() / '.local/state/alio'
+SESSION_ID = re.compile(r'ses_[A-Za-z0-9_\-]{1,160}\Z')
+
+
