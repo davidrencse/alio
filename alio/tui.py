@@ -19,3 +19,7 @@ STATE = Path.home() / '.local/state/alio'
 SESSION_ID = re.compile(r'ses_[A-Za-z0-9_\-]{1,160}\Z')
 
 
+def display_text(value: Any) -> str:
+    return ''.join(character if character.isprintable() else ' ' for character in str(value))
+
+
