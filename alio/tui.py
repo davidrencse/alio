@@ -43,3 +43,24 @@ def local_status() -> dict[str, Any]:
         return {'ready': False, 'reason': 'Service unavailable or starting'}
 
 
+def catalog() -> dict[str, Any]:
+    result: dict[str, Any] = {'models': [], 'sessions': [], 'errors': [], 'status': local_status()}
+    for arguments, key in ((['models'], 'models'),
+                           (['session', 'list', '--format', 'json', '--max-count', '50'], 'sessions')):
+        try:
+            process = subprocess.run(['opencode', *arguments], capture_output=True, text=True, timeout=8)
+            if process.returncode or len(process.stdout) > 2 << 20:
+                raise ValueError('Catalog request failed')
+            if key == 'models':
+                result[key] = local_models(process.stdout)
+            else:
+                rows = json.loads(process.stdout)
+                if not isinstance(rows, list):
+                    raise ValueError('Invalid session catalog')
+                result[key] = [row for row in rows if isinstance(row, dict)
+                               and isinstance(row.get('id'), str) and SESSION_ID.fullmatch(row['id'])]
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            result['errors'].append(f'Could not load {key}; press F5 to retry')
+    return result
+
+
