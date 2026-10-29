@@ -30,3 +30,16 @@ def local_models(output: str) -> list[str]:
                   key=lambda value: (not value.startswith('alio/'), value))
 
 
+def local_status() -> dict[str, Any]:
+    try:
+        key = (STATE / 'opencode.key').read_text().strip()
+        with contextlib.closing(http.client.HTTPConnection('127.0.0.1', 8097, timeout=2)) as connection:
+            connection.request('GET', '/alio/status', headers={'Authorization': 'Bearer ' + key})
+            response = connection.getresponse()
+            if response.status != 200:
+                return {'ready': False, 'reason': f'HTTP {response.status}'}
+            return json.loads(response.read(65536))
+    except (OSError, ValueError, http.client.HTTPException):
+        return {'ready': False, 'reason': 'Service unavailable or starting'}
+
+
