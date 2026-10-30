@@ -110,3 +110,92 @@ class ScreenState:
         return None
 
 
+def dashboard(screen: Any) -> tuple[list[str], str | None] | None:
+    curses.curs_set(0)
+    screen.keypad(True)
+    screen.timeout(100)
+    if curses.has_colors():
+        curses.start_color()
+        curses.use_default_colors()
+        curses.init_pair(1, curses.COLOR_CYAN, -1)
+        curses.init_pair(2, curses.COLOR_GREEN, -1)
+    state = ScreenState()
+    updates: queue.Queue[dict[str, Any]] = queue.Queue(maxsize=1)
+    def refresh() -> None:
+        updates.put(catalog())
+    threading.Thread(target=refresh, daemon=True).start()
+    help_visible = False
+    while True:
+        try:
+            update = updates.get_nowait()
+            state.models, state.sessions = update['models'], update['sessions']
+            state.status, state.errors = update['status'], update['errors']
+            state.loading = False
+            state.move(0)
+        except queue.Empty:
+            pass
+        height, width = screen.getmaxyx()
+        screen.erase()
+        def line(y: int, text: str, attribute: int = 0) -> None:
+            if 0 <= y < height and width > 1:
+                with contextlib.suppress(curses.error):
+                    screen.addnstr(y, 1, display_text(text), width - 2, attribute)
+        accent = curses.color_pair(1) if curses.has_colors() else curses.A_BOLD
+        line(1, 'ALIO  /  LOCAL INFERENCE', accent | curses.A_BOLD)
+        if height < 14 or width < 48:
+            line(3, 'Resize terminal to at least 48 columns x 14 rows.')
+        else:
+            ready = state.status.get('ready', False)
+            line(3, 'Service: ' + ('READY' if ready else 'UNAVAILABLE / STARTING') +
+                 ('    Context: ' + str(state.status.get('context_tokens', '?')) if ready else ''))
+            calibration = state.status.get('prefix_calibration', {})
+            maximum = max((row.get('prompt_tokens', 0) for row in calibration.get('cases', [])), default=0)
+            line(4, f'Prefix reuse: {"validated up to " + str(maximum) + " tokens" if calibration.get("enabled") else "disabled"}'
+                 f'    Cache hits: {state.status.get("cache_requests", 0)}')
+            line(5, f'Working directory: {Path.cwd()}')
+            line(7, ('[ MODELS ]   Sessions' if state.tab == 0 else 'Models   [ SESSIONS ]') +
+                 ('    Loading...' if state.loading else ''), accent)
+            rows = state.models if state.tab == 0 else [
+                display_text(row.get('title', 'Untitled')) + '  /  ' + row['id'] for row in state.sessions]
+            available = max(1, height - 13)
+            selected = state.selected[state.tab]
+            start = max(0, selected - available + 1)
+            for index, row in enumerate(rows[start:start + available], start=start):
+                line(9 + index - start, ('> ' if selected == index else '  ') + row,
+                     curses.A_REVERSE if selected == index else 0)
+            if not rows and not state.loading:
+                line(9, 'No local models found.' if state.tab == 0 else 'No sessions in this project yet.')
+            if help_visible:
+                line(height - 5, 'Enter: open model / resume session. c: resume latest. q: quit.')
+                line(height - 4, 'ALIO model uses verified fast settings; Ollama uses its own backend.')
+                line(height - 3, 'In OpenCode, type / for commands or /models to change models.')
+            elif state.errors:
+                line(height - 3, state.errors[0])
+            else:
+                line(height - 3, 'ALIO fast: no thinking. Other models keep their existing provider settings.')
+        line(height - 1, 'Tab: models/sessions   Enter: open   c: continue   F5: refresh   ?: help   q: quit')
+        screen.refresh()
+        key = screen.getch()
+        if key in (ord('q'), 27):
+            return None
+        if key == ord('?'):
+            help_visible = not help_visible
+        elif key in (9, curses.KEY_LEFT, curses.KEY_RIGHT):
+            state.tab = 1 - state.tab
+        elif key in (curses.KEY_DOWN, ord('j')):
+            state.move(1)
+        elif key in (curses.KEY_UP, ord('k')):
+            state.move(-1)
+        elif key in (curses.KEY_ENTER, 10, 13) and not state.loading:
+            action = state.action()
+            if action is not None:
+                return action
+        elif key == ord('c') and not state.loading:
+            if state.sessions:
+                return ['--continue'], None
+            state.errors = ['No sessions in this project yet. Choose a model to start one.']
+        elif key == curses.KEY_F5 and not state.loading:
+            state.loading = True
+            threading.Thread(target=refresh, daemon=True).start()
+
+
