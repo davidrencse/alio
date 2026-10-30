@@ -82,3 +82,31 @@ def model_config(model: str, models: list[str]) -> Path:
     return destination
 
 
+@dataclass
+class ScreenState:
+    tab: int = 0
+    selected: list[int] = field(default_factory=lambda: [0, 0])
+    models: list[str] = field(default_factory=list)
+    sessions: list[dict[str, Any]] = field(default_factory=list)
+    status: dict[str, Any] = field(default_factory=dict)
+    errors: list[str] = field(default_factory=list)
+    loading: bool = True
+
+    def move(self, offset: int) -> None:
+        rows = self.models if self.tab == 0 else self.sessions
+        self.selected[self.tab] = max(0, min(max(0, len(rows) - 1), self.selected[self.tab] + offset))
+
+    def action(self) -> tuple[list[str], str | None] | None:
+        if self.tab == 0 and self.models:
+            model = self.models[min(self.selected[0], len(self.models) - 1)]
+            if model.startswith('alio/') and not self.status.get('ready'):
+                self.errors = ['ALIO is unavailable or starting. Press F5 to refresh.']
+                return None
+            return [], model
+        if self.tab == 1 and self.sessions:
+            session = self.sessions[min(self.selected[1], len(self.sessions) - 1)]
+            if SESSION_ID.fullmatch(session['id']):
+                return ['--session', session['id']], None
+        return None
+
+
