@@ -64,3 +64,21 @@ def catalog() -> dict[str, Any]:
     return result
 
 
+def model_config(model: str, models: list[str]) -> Path:
+    if model not in models:
+        raise ValueError('Select an available local model')
+    base = json.loads((STATE / 'opencode-managed.json').read_text())
+    base['model'] = model
+    with tempfile.NamedTemporaryFile('w', dir=STATE, prefix='selection-', suffix='.json', delete=False) as stream:
+        path = Path(stream.name)
+        try:
+            json.dump(base, stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+            destination = STATE / 'opencode-selection.json'
+            os.replace(path, destination)
+        finally:
+            path.unlink(missing_ok=True)
+    return destination
+
+
