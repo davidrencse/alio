@@ -215,3 +215,6 @@ def run() -> tuple[list[str], Path] | None:
     return arguments, config
 
 
+def sys_terminal() -> bool:
+    import sys
+    return sys.stdin.isatty() and sys.stdout.isatty()
