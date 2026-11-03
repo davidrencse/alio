@@ -199,3 +199,22 @@ def dashboard(screen: Any) -> tuple[list[str], str | None] | None:
             threading.Thread(target=refresh, daemon=True).start()
 
 
+def run() -> tuple[list[str], Path] | None:
+    if not sys_terminal():
+        raise ValueError('The TUI needs an interactive terminal. Use alio run, alio terminal, or alio --help.')
+    try:
+        action = curses.wrapper(dashboard)
+    except KeyboardInterrupt:
+        return None
+    except curses.error as error:
+        raise ValueError('Could not initialize the terminal. Set TERM to a supported terminal type.') from error
+    if action is None:
+        return None
+    arguments, model = action
+    config = model_config(model, [model]) if model else STATE / 'opencode-managed.json'
+    return arguments, config
+
+
+def sys_terminal() -> bool:
+    import sys
+    return sys.stdin.isatty() and sys.stdout.isatty()
