@@ -30,3 +30,8 @@ def output(report: dict[str, Any], path: Path | None) -> None:
             temporary.unlink(missing_ok=True)
 
 
+def inference_lock() -> Path:
+    shared = Path.home() / ".local" / "state" / "alio" / "process.lock"
+    return shared if shared.is_file() else baseline.CONTRACT
+
+
