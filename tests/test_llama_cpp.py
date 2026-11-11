@@ -97,3 +97,108 @@ class AdapterTests(unittest.TestCase):
             attention_bytes({**geometry, "value_head_dim": 255}, 32768, "q4_0")
 
 
+class AdapterEvidenceTests(unittest.TestCase):
+    def report(self, name):
+        path = WORKSPACE / "evidence" / name
+        if not path.exists():
+            state = json.loads((WORKSPACE / "project" / "state.json").read_text())
+            for record in state["verification"].values():
+                value = record.get("evidence", [])
+                evidence = [value] if isinstance(value, str) else value
+                if record["status"] == "passed":
+                    self.assertNotIn(f"evidence/{name}", evidence)
+            self.skipTest(f"Native evidence is pending for {name}")
+        result = json.loads(path.read_text())
+        self.assertEqual(result["status"], "passed")
+        return result
+
+    def test_extracted_adapter_matches_m0_configuration_and_counts(self):
+        current = self.report("m1-adapter.json")
+        baseline = self.report("baseline.json")
+        self.assertEqual(current["runtime"]["adapter"], "llama_cpp")
+        self.assertEqual(current["runtime"]["version"], baseline["runtime"]["version"])
+        self.assertEqual(current["model"]["sha256"], baseline["model"]["sha256"])
+        for name, profile in current["profiles"].items():
+            original = baseline["profiles"][name]
+            self.assertEqual(profile["backend"], original["backend"])
+            self.assertTrue(profile["tokenizer_round_trip"])
+            for key, workload in profile["workloads"].items():
+                self.assertTrue(workload["greedy_token_sequence_match"])
+                for sample, previous in zip(workload["samples"],
+                                            original["workloads"][key]["samples"], strict=True):
+                    for metric in ("prompt_tokens", "decode_tokens", "cached_prompt_tokens"):
+                        self.assertEqual(sample[metric], previous[metric])
+
+    def test_near_capacity_and_mapped_allocations(self):
+        for context in (1024, 4096):
+            with self.subTest(context=context):
+                report = self.report(f"m1-context-{context}.json")
+                generation = report["methodology"]["generation_tokens"]
+                for profile in report["profiles"].values():
+                    self.assertEqual(profile["backend"]["context_per_slot"], context)
+                    self.assertEqual(profile["monitoring"]["before"]["swapouts_pages"],
+                                     profile["monitoring"]["after"]["swapouts_pages"])
+                    measured = profile["memory_validation"]
+                    for kind in ("kv", "rs"):
+                        self.assertAlmostEqual(measured[kind]["reported_mib"],
+                                               measured[kind]["expected_mib"], places=2)
+                    self.assertLess(abs(measured["weights"]["reported_minus_stored_mib"]), 0.05)
+                    workload = profile["workloads"]["near_capacity"]
+                    self.assertTrue(workload["greedy_token_sequence_match"])
+                    self.assertEqual(len(workload["samples"]), report["methodology"]["repeats_per_workload"])
+                    for sample in workload["samples"]:
+                        self.assertEqual(sample["prompt_tokens"] + sample["decode_tokens"], context - 1)
+                        self.assertEqual(sample["decode_tokens"], generation)
+                        self.assertEqual(sample["cached_prompt_tokens"], 0)
+
+    def test_prefix_evidence_exercises_native_restoration_and_no_match(self):
+        report = self.report("m2-prefix.json")
+        candidate = report["profiles"]["isolated_prefix"]
+        self.assertTrue(report["prefix_comparison"]["passed"])
+        self.assertGreater(candidate["checkpoints"]["restored"], 0)
+        self.assertLessEqual(candidate["checkpoints"]["max_retained"],
+                             report["methodology"]["context_checkpoints"])
+        for profile in report["profiles"].values():
+            memory = profile["monitoring"]
+            self.assertEqual(memory["before"]["swapouts_pages"], memory["after"]["swapouts_pages"])
+        for name, workload in candidate["workloads"].items():
+            self.assertTrue(workload["greedy_token_sequence_match"])
+            for sample in workload["samples"]:
+                self.assertEqual(sample["prefill_tokens"] + sample["cached_prompt_tokens"],
+                                 sample["prompt_tokens"])
+                self.assertEqual(sample["cached_prompt_tokens"] > 0, name != "different_prefix")
+
+    def test_independent_prefix_run_reproduces_the_hit_counts_and_prefill_gain(self):
+        original = self.report("m2-prefix.json")
+        repeat = self.report("m2-prefix-repeat.json")
+        self.assertEqual(original["model"]["sha256"], repeat["model"]["sha256"])
+        self.assertEqual(original["runtime"]["version"], repeat["runtime"]["version"])
+        self.assertEqual(original["methodology"], repeat["methodology"])
+        self.assertNotEqual(original["completed_at_utc"], repeat["completed_at_utc"])
+        current = repeat["profiles"]["isolated_prefix"]["workloads"]
+        self.assertTrue(repeat["prefix_comparison"]["passed"])
+        for name, previous in original["profiles"]["isolated_prefix"]["workloads"].items():
+            self.assertTrue(current[name]["greedy_token_sequence_match"])
+            self.assertEqual(
+                [row["cached_prompt_tokens"] for row in previous["samples"]],
+                [row["cached_prompt_tokens"] for row in current[name]["samples"]],
+            )
+
+    def test_precision_evidence_reserves_f16_and_keeps_lossy_candidates_experimental(self):
+        report = self.report("m2-precision.json")
+        for name, expected in {"f16": 1024, "q8_0": 544, "q4_0": 288}.items():
+            profile = report["profiles"][name]
+            self.assertEqual(profile["backend"]["context_per_slot"], 32768)
+            validation = profile["memory_validation"]
+            self.assertAlmostEqual(validation["kv"]["reported_mib"], expected)
+            self.assertAlmostEqual(validation["rs"]["reported_mib"], 50.25)
+            memory = profile["monitoring"]
+            self.assertEqual(memory["before"]["swapouts_pages"], memory["after"]["swapouts_pages"])
+            self.assertGreaterEqual(profile["admission"]["estimated_total_bytes"],
+                                    report["estimates"]["estimated_f16_attention_bytes"])
+            for workload in profile["workloads"].values():
+                for sample in workload["samples"]:
+                    self.assertEqual(sample["cached_prompt_tokens"], 0)
+        for result in report["precision_comparison"].values():
+            self.assertEqual(result["promotion_status"], "held_for_quality_validation")
+            self.assertGreater(result["combined_cache_reduction_fraction"], 0)
