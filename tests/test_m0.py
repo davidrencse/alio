@@ -23,3 +23,50 @@ def fixture_gguf() -> bytes:
     return header + bytes(-len(header) % 32 + 128)
 
 
+class ModelTests(unittest.TestCase):
+    def test_header_inspection_and_fingerprint(self):
+        with tempfile.TemporaryDirectory() as directory:
+            model = Path(directory) / "model"
+            model.write_bytes(fixture_gguf())
+            info, identity = gguf.identify(model, None)
+            self.assertEqual(info["metadata"], {"general.architecture": "qwen35"})
+            self.assertEqual(info["stored_tensor_elements"], 32)
+            self.assertEqual(len(info["sha256"]), 64)
+            self.assertEqual(gguf.signature(model), identity)
+            with self.assertRaisesRegex(ValueError, "manifest SHA-256"):
+                gguf.identify(model, "0" * 64)
+
+    def test_truncated_descriptor_is_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            model = Path(directory) / "model.gguf"
+            model.write_bytes(fixture_gguf()[:96])
+            with self.assertRaisesRegex(ValueError, "truncated"):
+                gguf.inspect(model)
+
+    def test_manifest_rejects_paths_in_digest(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = root / "manifests" / "registry" / "library" / "qwen" / "test"
+            manifest.parent.mkdir(parents=True)
+            manifest.write_text(json.dumps({"layers": [{"digest": "sha256:../../outside"}]}))
+            with self.assertRaisesRegex(ValueError, "digest"):
+                discovery.ollama_models(root)
+
+    def test_hybrid_budget(self):
+        model = {"file_bytes": 5627045248, "metadata": {
+            "general.architecture": "qwen35", "qwen35.context_length": 262144,
+            "qwen35.block_count": 32, "qwen35.full_attention_interval": 4,
+            "qwen35.attention.head_count": 16, "qwen35.attention.head_count_kv": 4,
+            "qwen35.attention.key_length": 256, "qwen35.attention.value_length": 256,
+            "qwen35.ssm.conv_kernel": 4, "qwen35.ssm.inner_size": 4096,
+            "qwen35.ssm.state_size": 128, "qwen35.ssm.group_count": 16}}
+        budget = baseline.model_budget(model, 32768)
+        self.assertEqual(budget["full_attention_layers"], 8)
+        self.assertEqual(budget["recurrent_layers"], 24)
+        self.assertEqual(budget["estimated_f16_attention_bytes"], 1024 * 2**20)
+        self.assertEqual(budget["estimated_f32_recurrent_bytes"], 52690944)
+        model["metadata"]["qwen35.nextn_predict_layers"] = 1
+        with self.assertRaisesRegex(ValueError, "no MTP"):
+            baseline.model_budget(model, 32768)
+
+
