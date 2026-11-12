@@ -70,3 +70,31 @@ class ModelTests(unittest.TestCase):
             baseline.model_budget(model, 32768)
 
 
+class GuardTests(unittest.TestCase):
+    def test_swapping_and_pressure_rejected(self):
+        normal = {"darwin_pressure_level": 1, "swapouts_pages": 0}
+        baseline.safe_pressure(normal, normal)
+        with self.assertRaisesRegex(ValueError, "observed swapouts"):
+            baseline.safe_pressure({**normal, "swapouts_pages": 2}, normal)
+        with self.assertRaisesRegex(ValueError, "normal Darwin pressure"):
+            baseline.safe_pressure({**normal, "darwin_pressure_level": 2}, normal)
+
+    def test_thermal_speed_limit_rejected(self):
+        with self.assertRaisesRegex(ValueError, "CPU speed limit"):
+            baseline.safe_thermal({"thermal_warning_level": None, "cpu_speed_limit_percent": 80})
+
+    def test_unified_budget_uses_minimum_of_limits(self):
+        hw = {"os": "Darwin", "cpu_architecture": "arm64", "physical_memory_bytes": 16 << 30,
+              "system_memory_free_percent": 90,
+              "memory_pressure": {"darwin_pressure_level": 1, "swapouts_pages": 0,
+                                  "vm_page_bytes": 16384, "wired_pages": 65536, "compressor_pages": 0},
+              "thermal": {"thermal_warning_level": None, "cpu_speed_limit_percent": None},
+              "devices": [{"id": "MTL0", "memory_kind": "unified", "api": "Metal",
+                           "reported_capacity_mib": 12288, "reported_free_mib": 10240}]}
+        components = {"weight_artifact_bytes": 5 << 30, "estimated_f16_attention_bytes": 1 << 30,
+                      "estimated_f32_recurrent_bytes": 64 << 20, "runtime_overhead_allowance_bytes": 2 << 30}
+        self.assertEqual(baseline.admission(hw, components)["ceiling_bytes"], 9 << 30)
+        with self.assertRaisesRegex(ValueError, "exceeds admission cap"):
+            baseline.admission(hw, {**components, "weight_artifact_bytes": 8 << 30})
+
+
