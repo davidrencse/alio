@@ -50,3 +50,66 @@ class LocalServiceTests(unittest.TestCase):
             self.assertFalse(state.calibration["enabled"])
 
 
+class RequestAdmissionTests(unittest.TestCase):
+    def test_overlapping_requests_wait_and_overflow_is_rejected(self):
+        native = Mock()
+        native.process.poll.return_value = None
+        state = ServiceState(native, "local-test", {"enabled": False}, {}, {})
+        entered = threading.Event()
+        waiting = threading.Event()
+        release = threading.Event()
+        original_lock = state.busy
+        state.busy = Mock(wraps=original_lock)
+        def acquire(*args, **kwargs):
+            if entered.is_set():
+                waiting.set()
+            return original_lock.acquire(*args, **kwargs)
+        state.busy.acquire.side_effect = acquire
+        calls = []
+        def prepare(body, owner):
+            calls.append(owner)
+            if len(calls) == 1:
+                entered.set()
+                if not release.wait(5):
+                    raise ValueError("Test request was not released")
+            return [], 0
+        state.prepare = prepare
+        response = Mock()
+        response.status = 200
+        response.headers.get_content_type.return_value = "application/json"
+        response.read.return_value = b'{"timings":{"cache_n":0}}'
+        native.native_request.return_value = response
+        server = LocalServer(0, request_handler(state))
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        def request():
+            with contextlib.closing(http.client.HTTPConnection(
+                    "127.0.0.1", server.server_port, timeout=5)) as connection:
+                connection.request("POST", "/v1/chat/completions", json.dumps({
+                    "model": MODEL_ID, "messages": [{"role": "user", "content": "hi"}]}),
+                    {"Authorization": "Bearer local-test", "Content-Type": "application/json"})
+                reply = connection.getresponse()
+                reply.read()
+                return reply.status
+        try:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                first = pool.submit(request)
+                self.assertTrue(entered.wait(2))
+                second = pool.submit(request)
+                self.assertTrue(waiting.wait(2))
+                release.set()
+                self.assertEqual(first.result(timeout=5), 200)
+                self.assertEqual(second.result(timeout=5), 200)
+            for _ in range(3):
+                self.assertTrue(state.admitted_requests.acquire(blocking=False))
+            try:
+                self.assertEqual(request(), 429)
+            finally:
+                for _ in range(3):
+                    state.admitted_requests.release()
+            self.assertEqual(state.completed, 2)
+        finally:
+            release.set()
+            server.shutdown()
+            server.server_close()
+            worker.join(5)
