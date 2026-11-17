@@ -1,0 +1,115 @@
+import contextlib
+import http.client
+import json
+import threading
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from email.message import Message
+from unittest.mock import Mock, patch
+
+from alio.service import MODEL_ID, LocalServer, ServiceState, chat_request, owner_from, request_handler
+
+
+class LocalServiceTests(unittest.TestCase):
+    def test_chat_limits_and_native_overrides(self):
+        body = {"model": MODEL_ID, "messages": [{"role": "user", "content": "hi"}]}
+        self.assertEqual(chat_request(body.copy())["max_tokens"], 8192)
+        for change in ({"cache_prompt": True}, {"max_tokens": 8193}, {"n": 2},
+                       {"messages": [{"role": "user", "content": [{"type": "image_url"}]}]}):
+            with self.assertRaises(ValueError):
+                chat_request({**body, **change})
+
+    def test_scope_uses_an_explicit_unambiguous_owner(self):
+        headers = Message()
+        self.assertIsNone(owner_from(headers))
+        headers["x-opencode-session-id"] = "ses_one"
+        self.assertEqual(owner_from(headers), "ses_one")
+        headers["x-session-id"] = "ses_other"
+        self.assertIsNone(owner_from(headers))
+
+    def test_cache_is_erased_on_owner_change_and_bounded_by_exact_tokens(self):
+        native = Mock()
+        state = ServiceState(native, "local-test", {"enabled": True, "cases": [{"prompt_tokens": 7000}]}, {}, {})
+        tokens = list(range(2500))
+        with patch("alio.service.prompt_tokens", return_value=tokens), patch("alio.service.erase_slot") as erase:
+            body = {}
+            actual, prefix = state.prepare(body, "ses_one")
+            self.assertEqual(prefix, 0)
+            state.finish("ses_one", actual, prefix, {"cache_n": 0})
+            actual, prefix = state.prepare(body, "ses_one")
+            self.assertEqual(prefix, len(tokens))
+            state.finish("ses_one", actual, prefix, {"cache_n": len(tokens) - 4})
+            erase.assert_not_called()
+            actual, prefix = state.prepare(body, "ses_other")
+            self.assertEqual(prefix, 0)
+            erase.assert_called_once_with(native)
+            self.assertFalse(body["cache_prompt"])
+            state.finish("ses_other", actual, prefix, {"cache_n": 0})
+            actual, prefix = state.prepare(body, "ses_other")
+            state.finish("ses_other", actual, prefix, {"cache_n": len(tokens) + 1})
+            self.assertFalse(state.calibration["enabled"])
+
+
+class RequestAdmissionTests(unittest.TestCase):
+    def test_overlapping_requests_wait_and_overflow_is_rejected(self):
+        native = Mock()
+        native.process.poll.return_value = None
+        state = ServiceState(native, "local-test", {"enabled": False}, {}, {})
+        entered = threading.Event()
+        waiting = threading.Event()
+        release = threading.Event()
+        original_lock = state.busy
+        state.busy = Mock(wraps=original_lock)
+        def acquire(*args, **kwargs):
+            if entered.is_set():
+                waiting.set()
+            return original_lock.acquire(*args, **kwargs)
+        state.busy.acquire.side_effect = acquire
+        calls = []
+        def prepare(body, owner):
+            calls.append(owner)
+            if len(calls) == 1:
+                entered.set()
+                if not release.wait(5):
+                    raise ValueError("Test request was not released")
+            return [], 0
+        state.prepare = prepare
+        response = Mock()
+        response.status = 200
+        response.headers.get_content_type.return_value = "application/json"
+        response.read.return_value = b'{"timings":{"cache_n":0}}'
+        native.native_request.return_value = response
+        server = LocalServer(0, request_handler(state))
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        def request():
+            with contextlib.closing(http.client.HTTPConnection(
+                    "127.0.0.1", server.server_port, timeout=5)) as connection:
+                connection.request("POST", "/v1/chat/completions", json.dumps({
+                    "model": MODEL_ID, "messages": [{"role": "user", "content": "hi"}]}),
+                    {"Authorization": "Bearer local-test", "Content-Type": "application/json"})
+                reply = connection.getresponse()
+                reply.read()
+                return reply.status
+        try:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                first = pool.submit(request)
+                self.assertTrue(entered.wait(2))
+                second = pool.submit(request)
+                self.assertTrue(waiting.wait(2))
+                release.set()
+                self.assertEqual(first.result(timeout=5), 200)
+                self.assertEqual(second.result(timeout=5), 200)
+            for _ in range(3):
+                self.assertTrue(state.admitted_requests.acquire(blocking=False))
+            try:
+                self.assertEqual(request(), 429)
+            finally:
+                for _ in range(3):
+                    state.admitted_requests.release()
+            self.assertEqual(state.completed, 2)
+        finally:
+            release.set()
+            server.shutdown()
+            server.server_close()
+            worker.join(5)
