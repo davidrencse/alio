@@ -1,0 +1,198 @@
+{
+  "schema_version": 1,
+  "decisions": [
+    {
+      "id": "AD-001",
+      "decision": "Use Python standard library for M0 discovery and experiments. Native inference stays inside installed llama.cpp."
+    },
+    {
+      "id": "AD-002",
+      "decision": "Treat unified memory as one pool. Device working-set recommendation constrains the same pool; it is never added to physical RAM."
+    },
+    {
+      "id": "AD-003",
+      "decision": "Keep prompts, response tokens, and authentication material out of reports. Treat metadata as bounded data and never execute model hooks."
+    },
+    {
+      "id": "AD-004",
+      "decision": "Measure runtime defaults under fixed 32K context and resource controls. Compare against the same unmodified binary with discovered non-efficiency CPU thread count and explicit Metal offload."
+    },
+    {
+      "id": "AD-005",
+      "decision": "Verify the available Qwen3.5-derived GGUF as a separate artifact from upstream Qwen weights and the Ollama NVFP4 tensor package."
+    }
+  ],
+  "components": [
+    {
+      "id": "C-HOST",
+      "plane": "control",
+      "entry": "alio/discovery.py",
+      "contract": "Read-only snapshots; source-specific metrics, with null for unavailable values.",
+      "depends_on": []
+    },
+    {
+      "id": "C-MODEL",
+      "plane": "control",
+      "entry": "alio/gguf.py",
+      "contract": "Validate a bounded little-endian GGUF v3 header and emit allowlisted metadata and tensor geometry without loading model tensors.",
+      "depends_on": []
+    },
+    {
+      "id": "C-BENCH",
+      "plane": "control",
+      "entry": "alio/baseline.py",
+      "contract": "Admit one local native process at a time, define synthetic workloads and contexts, validate native memory estimates, and summarize measurements.",
+      "depends_on": [
+        "C-HOST",
+        "C-MODEL",
+        "C-LLAMA-ADAPTER"
+      ]
+    },
+    {
+      "id": "C-LLAMA",
+      "plane": "data",
+      "entry": "installed llama-server",
+      "contract": "The unmodified installed runtime owns tensors and model state.",
+      "depends_on": []
+    },
+    {
+      "id": "C-LLAMA-ADAPTER",
+      "plane": "control",
+      "entry": "alio/llama_cpp.py",
+      "contract": "Manage an offline authenticated loopback process. Verify startup allocations, tokenize and detokenize, and measure fixed-length native streams. Operations unavailable to this adapter raise CapabilityError.",
+      "depends_on": [
+        "C-LLAMA"
+      ]
+    },
+    {
+      "id": "C-CONTROLLER",
+      "plane": "control",
+      "contract": "Select isolated prefix reuse only when measured host, model, runtime, shape and profile match. Track three bounded observations, latch regressions or incorrectness, and require fresh backend admission on rollback.",
+      "depends_on": [
+        "C-HOST",
+        "C-MODEL",
+        "C-PREFIX",
+        "C-LLAMA-ADAPTER"
+      ],
+      "entry": "alio/adaptive.py"
+    },
+    {
+      "id": "C-CACHE",
+      "plane": "data",
+      "status": "experimental",
+      "contract": "M2 uses native in-process per-slot checkpoints. A separate authenticated single-slot process bounds each experimental session. RAM prompt cache, disk persistence, and shifted reuse are disabled. The adapter rejects reported reuse beyond the exact previous token prefix.",
+      "depends_on": [
+        "C-LLAMA",
+        "C-MODEL"
+      ]
+    },
+    {
+      "id": "C-PREFIX",
+      "plane": "control",
+      "entry": "alio/prefix.py",
+      "contract": "Measure replay, changed suffix and unrelated controls under fixed sampling. Compare against fresh prefill and reject timing claims with unexpected cache counts or divergent output tokens.",
+      "depends_on": [
+        "C-LLAMA-ADAPTER",
+        "C-CACHE"
+      ]
+    },
+    {
+      "id": "C-SPECULATION",
+      "plane": "control",
+      "entry": "alio/speculation.py",
+      "contract": "Bound native n-gram draft configuration and measure serialized counter deltas under matched fresh-prefill conditions. Retain only independently reproduced fixture-level improvements.",
+      "depends_on": [
+        "C-LLAMA-ADAPTER",
+        "C-BENCH"
+      ]
+    },
+    {
+      "id": "C-TERMINAL",
+      "plane": "control",
+      "entry": "alio/client.py",
+      "depends_on": [
+        "C-LLAMA-ADAPTER"
+      ],
+      "contract": "Stream authenticated requests to the loopback ALIO service with a random per-process session identity. Keep conversation content in memory, preserve reasoning for follow-up turns, bound request and response bytes and generation time, close transport on cancellation, reject empty answers, and emit content-free timings to stderr."
+    }
+  ],
+  "milestones": [
+    {
+      "id": "M0",
+      "acceptance": [
+        "V0-01",
+        "V0-02",
+        "V0-03",
+        "V0-04"
+      ],
+      "depends_on": []
+    },
+    {
+      "id": "M1",
+      "acceptance": [
+        "ALIO-101",
+        "ALIO-102"
+      ],
+      "depends_on": [
+        "M0"
+      ]
+    },
+    {
+      "id": "M2",
+      "acceptance": [
+        "V2-01",
+        "V2-02"
+      ],
+      "depends_on": [
+        "M1"
+      ]
+    },
+    {
+      "id": "M3",
+      "acceptance": [
+        "V3-01",
+        "V3-02"
+      ],
+      "depends_on": [
+        "M2"
+      ]
+    },
+    {
+      "id": "M4",
+      "acceptance": [
+        "ALIO-401"
+      ],
+      "depends_on": [
+        "M3"
+      ]
+    },
+    {
+      "id": "M5",
+      "acceptance": [
+        "ALIO-501"
+      ],
+      "depends_on": [
+        "M4"
+      ]
+    },
+    {
+      "id": "M6",
+      "acceptance": [
+        "ALIO-601",
+        "ALIO-602"
+      ],
+      "depends_on": [
+        "M5"
+      ]
+    },
+    {
+      "id": "M7",
+      "acceptance": [
+        "ALIO-701"
+      ],
+      "depends_on": [
+        "M6"
+      ]
+    }
+  ]
+}
