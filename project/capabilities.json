@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "llama_cpp_reference": "https://github.com/ggml-org/llama.cpp/blob/1579b0254/tools/server/README.md",
+  "llama_cpp_hybrid_source": "https://github.com/ggml-org/llama.cpp/blob/1579b0254/src/models/qwen35.cpp",
+  "llama_cpp_checkpoint_source": "https://github.com/ggml-org/llama.cpp/blob/1579b0254/tools/server/server-context.cpp",
+  "llama_cpp_quantization_blocks_source": "https://github.com/ggml-org/llama.cpp/blob/1579b0254/ggml/src/ggml-common.h",
+  "upstream_model_config": "https://huggingface.co/Qwen/Qwen3.5-9B/resolve/c202236235762e1c871ad0ccb60c8ee5ba337b9a/config.json",
+  "local_gguf_source": "https://huggingface.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF",
+  "ollama_variant_source": "https://ollama.com/library/qwen3.5:9b-mtp-nvfp4",
+  "mlx_lm_source": "https://github.com/ml-explore/mlx-lm",
+  "capabilities": [
+    {
+      "feature": "Metal GGUF text inference",
+      "owner": "llama.cpp",
+      "status": "measured on the installed qwen35 artifact",
+      "evidence": "evidence/m1-adapter.json"
+    },
+    {
+      "feature": "Hybrid recurrent plus full attention",
+      "owner": "llama.cpp",
+      "status": "native attention and recurrent buffers measured against metadata",
+      "evidence": "evidence/m1-adapter.json"
+    },
+    {
+      "feature": "Flash Attention auto selector and batch/microbatch controls",
+      "owner": "llama.cpp",
+      "status": "advertised; inspect actual allocation in M0"
+    },
+    {
+      "feature": "Symmetric f16, q8_0 and q4_0 attention cache",
+      "owner": "llama.cpp",
+      "status": "Allocation and smoke parity measured with unchanged recurrent state. Lower precision awaits quality validation.",
+      "evidence": "evidence/m2-precision.json"
+    },
+    {
+      "feature": "Independent K/V layouts, f32 and bf16",
+      "owner": "llama.cpp",
+      "status": "Advertised. Applicability per format and architecture is unverified."
+    },
+    {
+      "feature": "Native prefix reuse and recurrent checkpoint restoration",
+      "owner": "llama.cpp",
+      "status": "measured in an opt-in authenticated one-slot process with bounded checkpoints",
+      "evidence": "evidence/m2-prefix.json"
+    },
+    {
+      "feature": "Shared RAM prompt cache and on-disk slot persistence",
+      "owner": "llama.cpp",
+      "status": "Advertised. Production lifecycle, correctness, and isolation are unverified."
+    },
+    {
+      "feature": "Draft, MTP, and n-gram speculation",
+      "owner": "llama.cpp",
+      "status": "Ngram-simple measured on the installed hybrid GGUF. A replicated benefit is limited to one repetitive fixture. Draft-model and MTP compatibility are unverified.",
+      "evidence": [
+        "evidence/m4-speculation.json",
+        "evidence/m4-speculation-repeat.json"
+      ]
+    },
+    {
+      "feature": "Block-map manipulation and per-layer or per-head cache precision",
+      "owner": "backend extension if required",
+      "status": "no supported server contract identified"
+    },
+    {
+      "feature": "Admission, workload classification, configuration experiments, evidence gates, and rollback",
+      "owner": "ALIO",
+      "status": "M0 implements bounded experiment admission; production policies planned"
+    },
+    {
+      "feature": "MLX prompt cache, quantized KV, and draft decoding",
+      "owner": "MLX-LM",
+      "status": "upstream documented; local inference package missing"
+    },
+    {
+      "feature": "CUDA and discrete-memory scheduling",
+      "owner": "llama.cpp and ALIO",
+      "status": "no CUDA device observed on this host"
+    }
+  ]
+}
