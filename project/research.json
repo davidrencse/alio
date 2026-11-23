@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "scope": "M3 deterministic selection for native Qwen3.5 hybrid prefix reuse",
+  "sources": [
+    {
+      "repository": "vllm-project/vllm",
+      "url": "https://github.com/vllm-project/vllm/blob/8d4732c9a189645536ebb22b08f17b3937a4e0da/docs/design/prefix_caching.md",
+      "finding": "Prefix block identity includes preceding blocks, exact tokens, and extra identity such as adapters and cache salts.",
+      "application": "Require exact token equality and a single native session owner. Validate models, build, host, sampling, context and configuration against measurements before enabling reuse."
+    },
+    {
+      "repository": "sgl-project/sglang",
+      "url": "https://github.com/sgl-project/sglang/blob/ced8def02845e076aa2b6c9d8f1b895eaa91209f/python/sglang/srt/mem_cache/unified_cache/components/README.md",
+      "finding": "Hybrid cache lookup only accepts a prefix shared by the relevant attention and recurrent components.",
+      "application": "Bound the candidate by exact tokens and use actual native cache counters to observe usable state. llama.cpp keeps ownership of recurrent checkpoints."
+    },
+    {
+      "repository": "LMCache/LMCache",
+      "url": "https://github.com/LMCache/LMCache/blob/aaf1cccf024e0595313950945266d90ed0a632e8/docs/source/production/performance_tuning.rst",
+      "finding": "LMCache can skip retrieval for prefixes below a minimum size when recomputation is cheaper.",
+      "application": "Use the prefix length and conservative measured end-to-end gain of matching M2 cases as the eligibility envelope."
+    },
+    {
+      "repository": "ml-explore/mlx-lm",
+      "url": "https://github.com/ml-explore/mlx-lm/blob/3c5fda5c25b7a0822fbd5db7d4b9223a6f9a18ca/mlx_lm/models/cache.py",
+      "finding": "Cache trimming can be conditional on the capabilities of the cache layers.",
+      "application": "Keep trimming out of the backend-independent policy and validate backend-specific transitions separately."
+    },
+    {
+      "repository": "ggml-org/llama.cpp",
+      "url": "https://github.com/ggml-org/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/tools/server/server-context.cpp",
+      "finding": "Native reuse may restore a shorter hybrid checkpoint or reprocess the prompt if suitable state is unavailable.",
+      "application": "The controller treats a shared prefix as an upper bound. An observed miss consumes a regression observation."
+    },
+    {
+      "repository": "ggml-org/llama.cpp",
+      "url": "https://github.com/ggml-org/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/tools/server/README.md#available-metrics",
+      "finding": "The native endpoint exposes draft proposal, acceptance, and verification counters. The pinned server source derives ngram-simple draft length from size-m and keeps speculative mode in the process configuration.",
+      "application": "Measure counter deltas around serialized requests. Compare startup configurations with matched F16 buffers and fresh prefill. Keep request-level speculative switching outside the capabilities of this backend build."
+    }
+  ],
+  "next_experiments": [
+    {
+      "milestone": "M4",
+      "candidate": "Native draftless n-gram speculation",
+      "url": "https://github.com/ggml-org/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/docs/speculative.md",
+      "basis": "The runtime describes ngram-simple and ngram-map as token-history methods requiring no extra model. Test isolated ngram-simple first with speculation off as the reference. Benchmark repetitive and nonrepetitive generation, acceptance, net decode rate, overhead, and token equality."
+    },
+    {
+      "milestone": "M4",
+      "candidate": "Separate backend kernel throughput from request latency",
+      "url": "https://github.com/ggml-org/llama.cpp/blob/1579b02545274244eb159d204218d8dfab37baf0/tools/llama-bench/README.md",
+      "basis": "The installed backend supports benchmark modes for prompt processing and generation. Use these for controlled backend diagnosis alongside ALIO request-level latency."
+    },
+    {
+      "milestone": "M5",
+      "candidate": "MLX-LM benchmark comparison",
+      "url": "https://github.com/ml-explore/mlx-lm/blob/3c5fda5c25b7a0822fbd5db7d4b9223a6f9a18ca/mlx_lm/benchmark.py",
+      "basis": "Review equivalent model and sampling controls when an MLX-LM installation and compatible local weights are available."
+    }
+  ]
+}
