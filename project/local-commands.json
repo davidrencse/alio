@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "working_directory": "/Users/davidren/Documents/kvi",
+  "chat": "python3 -B -m alio chat --no-thinking",
+  "piped_prompt": "printf \"Write a Python square function.\\n\" | python3 -B -m alio chat --no-thinking",
+  "controls": {
+    "/new": "Forget the in-memory conversation and use a new session identity",
+    "/quit": "Exit",
+    "Ctrl-C": "Cancel and close the current stream"
+  },
+  "verify": "python3 -B -m alio client-check --output evidence/terminal-client.json",
+  "start_at_login": "LaunchAgent local.alio.opencode is enabled in the current user GUI domain",
+  "stop": "launchctl bootout gui/$(id -u)/local.alio.opencode",
+  "start": "launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.alio.opencode.plist",
+  "notes": [
+    "Use --show-reasoning to print reasoning to stderr. Thinking remains enabled unless --no-thinking is passed.",
+    "Input and answers are displayed only in the terminal; reports contain counters and timings, not conversation text.",
+    "The OpenCode ALIO fast model explicitly disables thinking and limits per-response output to 2048 tokens. Other providers keep their own settings."
+  ],
+  "launcher": "alio",
+  "opencode_resume": "alio resume",
+  "opencode_resume_named": "alio resume <session-id>",
+  "opencode_new": "alio new",
+  "opencode_models": "alio models",
+  "minimal_terminal": "alio terminal",
+  "verify_opencode": "python3 -B tests/verify_opencode.py",
+  "model_selection": "Use /models in OpenCode; type / to see native commands."
+}

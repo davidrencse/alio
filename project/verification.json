@@ -1,0 +1,261 @@
+{
+  "schema_version": 1,
+  "checks": [
+    {
+      "id": "V0-01",
+      "command": "python3 -m alio discover",
+      "evidence": "evidence/discovery.json",
+      "pass": "Host inventory includes actual ARM64, physical RAM, Metal device from llama.cpp, and installed GGUF and NVFP4 packaging."
+    },
+    {
+      "id": "V0-02",
+      "command": "python3 -m alio baseline --model <local GGUF or Ollama manifest tag>",
+      "evidence": "evidence/baseline.json",
+      "pass": "Reports SHA-256 and hybrid topology; tokenizer round-trips; native runtime allocates the requested context and offloads all layers; reported KV and recurrent allocations agree with estimates within 0.02 MiB; fixture token sequences agree across runs."
+    },
+    {
+      "id": "V0-03",
+      "command": "python3 -m alio baseline --model <local GGUF or Ollama manifest tag>",
+      "evidence": "evidence/baseline.json",
+      "pass": "Two native profiles, two prompt lengths, one excluded warmup and at least three measured repeats per cell; timing/pressure observations and admission evidence in the report; zero observed swapouts during runs."
+    },
+    {
+      "id": "V0-04",
+      "command": "python3 -m unittest discover -s tests -v",
+      "pass": "Tests verify contracts, bounded metadata, admission and rejection paths, and measured report consistency when evidence exists."
+    },
+    {
+      "id": "V1-01",
+      "command": "python3 -m alio baseline --model <local GGUF or Ollama manifest tag> --output evidence/m1-adapter.json",
+      "evidence": "evidence/m1-adapter.json",
+      "pass": "Adapter completes both M0 profiles with matching model/runtime identity, native configuration, and request token counts; outputs match across profiles; unsupported operations fail explicitly."
+    },
+    {
+      "id": "V1-02",
+      "command": "python3 -m alio baseline --model <local GGUF or Ollama manifest tag> --context <configured case> --near-capacity",
+      "evidence": [
+        "evidence/m1-context-1024.json",
+        "evidence/m1-context-4096.json"
+      ],
+      "pass": "Run both model profiles at 1024 and 4096 tokens with an additional near-capacity fixture. Check observed context, unchanged prompt/decode counts, zero swapouts, greedy parity, and attention, recurrent, and mapped weight allocation agreement with metadata."
+    },
+    {
+      "id": "V2-01",
+      "command": "python3 -m alio prefix-experiment --model <local GGUF or Ollama manifest tag> --output <report path>",
+      "evidence": [
+        "evidence/m2-prefix.json",
+        "evidence/m2-prefix-repeat.json"
+      ],
+      "pass": "In two independent runs on isolated native slots, exact replay and changed-suffix requests reuse a measured token prefix and improve median prefill time against the tuned fresh prefill profile. An unrelated prefix reuses zero tokens. Native checkpoint restores stay inside the admitted allocation, all generated token sequences agree with the reference, and no swapouts are observed."
+    },
+    {
+      "id": "V2-02",
+      "command": "python3 -m alio cache-precision-experiment --model <local GGUF or Ollama manifest tag> --output evidence/m2-precision.json",
+      "evidence": "evidence/m2-precision.json",
+      "pass": "At 32768 context capacity, compare f16, q8_0 and q4_0 attention cache under matched Flash Attention and sampling settings. Verify reported allocation against block geometry, unchanged recurrent memory, and zero swapouts. Report timing and greedy divergence. Require separate quality evidence before promotion."
+    },
+    {
+      "id": "V3-01",
+      "command": "python3 -m alio adaptive-experiment --model <local GGUF or Ollama manifest tag> --output evidence/m3-adaptive.json",
+      "evidence": "evidence/m3-adaptive.json",
+      "pass": "Select eligible exact and changed-suffix requests using two compatible prior runs. Bypass reuse on unrelated prompts. Beat the tuned baseline under the chosen objective and match greedy tokens. Terminate the native candidate in a fault trial and verify a fresh admitted retry."
+    },
+    {
+      "id": "V3-02",
+      "command": "python3 -m unittest discover -s tests -v",
+      "pass": "Verify profile mapping, custom thresholds, exact scope and shape checks, independent evidence, and conservative rollback after a minimum observation window."
+    },
+    {
+      "id": "V4-01",
+      "command": "python3 -m alio speculation-experiment --model <local GGUF or Ollama manifest tag> --output evidence/m4-speculation.json",
+      "evidence": "evidence/m4-speculation.json",
+      "pass": "Compare disabled speculation with bounded ngram-simple drafts at identical sampling and context. Validate native counter deltas, greedy output, admission, and latency. A candidate qualifies for repetition only with output equality, accepted drafts, at least 5 percent decode gain, a faster request, and stable resource observations."
+    },
+    {
+      "id": "V4-02",
+      "command": "Repeat V4-01 in a new native process and run the verification suite",
+      "evidence": [
+        "evidence/m4-speculation.json",
+        "evidence/m4-speculation-repeat.json"
+      ],
+      "pass": "Retain a named candidate for a benchmark fixture only if both runs independently accept that candidate with the same model, hardware, runtime and methodology."
+    },
+    {
+      "id": "V4-03",
+      "command": "python3 -m alio microbatch-experiment --model <local GGUF or Ollama manifest tag> --output evidence/m4-microbatch.json",
+      "evidence": "evidence/m4-microbatch.json",
+      "pass": "Compare physical prefill microbatch sizes 256, 512 and 1024 with fixed f16 cache, Flash Attention and unmodified runtime. Verify the actual context, applied size and memory envelope. A candidate qualifies for repetition only with greedy parity, at least 5 percent TTFT reduction and improved total request latency."
+    },
+    {
+      "id": "V6-LOCAL-01",
+      "command": "OpenCode v2.4.4 request through local ALIO gateway with session-scoped prefix cache",
+      "evidence": "evidence/local-opencode-endpoint.json",
+      "pass": "Authenticated OpenCode response contains the requested answer text, session ownership is observed, cross-session cache reuse is zero, and bounded request handling returns no retries.",
+      "status": "partial",
+      "result": "Routing, auth, and session headers passed. Correct answer delivery and bounded single-slot client behavior failed. OpenCode default and ALIO LaunchAgent were restored/disabled."
+    },
+    {
+      "id": "V6-CLI-01",
+      "command": "python3 -B -m alio client-check --output evidence/terminal-client.json",
+      "evidence": "evidence/terminal-client.json",
+      "pass": "One excluded warm-up plus three fresh/repeated pairs have AST-correct and identical coding outputs, valid native cache counters, and at least 15 percent median prefill reduction. Growing conversation and cross-session isolation are correct. Cancellation releases the slot within 15 seconds and a subsequent request returns the expected answer. Memory guard has no error.",
+      "scope": "Synthetic fixtures with thinking explicitly disabled. Not full M6 acceptance or a quality equivalence claim."
+    },
+    {
+      "id": "V6-OC-02",
+      "command": "python3 -B tests/verify_opencode.py",
+      "evidence": "evidence/opencode-coding.json",
+      "pass": "Installed alio launcher uses the default local provider. OpenCode completes native read and edit tools on a disposable file; edited function AST matches a correct square implementation. Process exits zero, without provider retries or errors.",
+      "scope": "Synthetic one-file task with no thinking, not broad coding-agent quality or cache speedup for tool-heavy prompts."
+    },
+    {
+      "id": "V6-TUI-01",
+      "command": "python3 -B -m unittest tests.test_tui tests.test_launcher -v; alio (interactive terminal)",
+      "pass": "Local-only model list, bounded cursor selection, trusted session IDs, private atomic model config, correct backend labeling, degraded service behavior, and curses terminal cleanup.",
+      "evidence": "evidence/release-verification.json",
+      "scope": "Local dashboard and launcher; not full M6 acceptance."
+    }
+  ],
+  "methodology": {
+    "configured_context_tokens": 32768,
+    "generation_tokens": 48,
+    "warmups_per_workload": 1,
+    "repeats_per_workload": 3,
+    "sampling": {
+      "temperature": 0,
+      "seed": 42,
+      "ignore_eos": true
+    },
+    "cache_prompt": false,
+    "ram_prompt_cache_mib": 0,
+    "parallel_slots": 1,
+    "fixtures": {
+      "short_repetitions": 1,
+      "long_repetitions": 48
+    },
+    "inference_timeout_s": 120,
+    "profile_timeout_s": 240,
+    "reclaim_timeout_s": 45,
+    "latency_percentiles": "nearest rank per cell, descriptive only with three repetitions"
+  },
+  "prefix_methodology": {
+    "configured_context_tokens": 4096,
+    "prefix_tokens": 2304,
+    "context_checkpoints": 2,
+    "generation_tokens": 16,
+    "warmups_per_workload": 1,
+    "repeats_per_workload": 3,
+    "sampling": {
+      "temperature": 0,
+      "seed": 42,
+      "ignore_eos": true
+    },
+    "ram_prompt_cache_mib": 0,
+    "parallel_slots": 1,
+    "inference_timeout_s": 120,
+    "profile_timeout_s": 240,
+    "reclaim_timeout_s": 45
+  },
+  "precision_methodology": {
+    "configured_context_tokens": 32768,
+    "attention_cache_types": [
+      "f16",
+      "q8_0",
+      "q4_0"
+    ],
+    "generation_tokens": 24,
+    "warmups_per_workload": 1,
+    "repeats_per_workload": 3,
+    "sampling": {
+      "temperature": 0,
+      "seed": 42,
+      "ignore_eos": true
+    },
+    "cache_prompt": false,
+    "ram_prompt_cache_mib": 0,
+    "parallel_slots": 1,
+    "fixtures": {
+      "short_repetitions": 1,
+      "long_repetitions": 192
+    },
+    "inference_timeout_s": 120,
+    "profile_timeout_s": 240,
+    "reclaim_timeout_s": 45
+  },
+  "adaptive_methodology": {
+    "configured_context_tokens": 4096,
+    "prefix_tokens": 2304,
+    "context_checkpoints": 2,
+    "generation_tokens": 16,
+    "warmups_per_workload": 1,
+    "repeats_per_workload": 3,
+    "sampling": {
+      "temperature": 0,
+      "seed": 42,
+      "ignore_eos": true
+    },
+    "ram_prompt_cache_mib": 0,
+    "parallel_slots": 1,
+    "inference_timeout_s": 120,
+    "profile_timeout_s": 240,
+    "reclaim_timeout_s": 45,
+    "validation_reports": [
+      "evidence/m2-prefix.json",
+      "evidence/m2-prefix-repeat.json"
+    ],
+    "probe_backend_failure": true
+  },
+  "speculation_methodology": {
+    "configured_context_tokens": 4096,
+    "ngram_candidates": [
+      {
+        "lookup_tokens": 4,
+        "draft_tokens": 8
+      },
+      {
+        "lookup_tokens": 8,
+        "draft_tokens": 16
+      }
+    ],
+    "minimum_decode_gain": 0.05,
+    "repeated_lines": 80,
+    "generation_tokens": 96,
+    "warmups_per_workload": 1,
+    "repeats_per_workload": 3,
+    "sampling": {
+      "temperature": 0,
+      "seed": 42,
+      "ignore_eos": true
+    },
+    "inference_timeout_s": 120,
+    "profile_timeout_s": 240,
+    "reclaim_timeout_s": 45
+  },
+  "microbatch_methodology": {
+    "configured_context_tokens": 32768,
+    "generation_tokens": 24,
+    "warmups_per_workload": 1,
+    "repeats_per_workload": 3,
+    "sampling": {
+      "temperature": 0,
+      "seed": 42,
+      "ignore_eos": true
+    },
+    "cache_prompt": false,
+    "ram_prompt_cache_mib": 0,
+    "parallel_slots": 1,
+    "fixtures": {
+      "short_repetitions": 1,
+      "long_repetitions": 384
+    },
+    "inference_timeout_s": 120,
+    "profile_timeout_s": 240,
+    "reclaim_timeout_s": 45,
+    "baseline_microbatch_tokens": 512,
+    "microbatch_candidates": [
+      256,
+      1024
+    ],
+    "minimum_prefill_gain": 0.05
+  }
+}

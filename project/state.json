@@ -1,0 +1,317 @@
+{
+  "schema_version": 1,
+  "active_milestone": "M4",
+  "status": "in_progress",
+  "workspace_initial_state": "Empty directory without Git metadata at initial inspection.",
+  "model_selector": "hf.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF/Q4_K_M",
+  "commands": {
+    "discover": "PYTHONDONTWRITEBYTECODE=1 python3 -m alio discover --output evidence/discovery.json",
+    "baseline": "PYTHONDONTWRITEBYTECODE=1 python3 -m alio baseline --model hf.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF/Q4_K_M --output evidence/baseline.json",
+    "verify": "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v",
+    "adapter": "PYTHONDONTWRITEBYTECODE=1 python3 -m alio baseline --model hf.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF/Q4_K_M --output evidence/m1-adapter.json",
+    "context_1024": "PYTHONDONTWRITEBYTECODE=1 python3 -m alio baseline --model hf.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF/Q4_K_M --context 1024 --near-capacity --output evidence/m1-context-1024.json",
+    "context_4096": "PYTHONDONTWRITEBYTECODE=1 python3 -m alio baseline --model hf.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF/Q4_K_M --context 4096 --near-capacity --output evidence/m1-context-4096.json",
+    "prefix": "PYTHONDONTWRITEBYTECODE=1 python3 -m alio prefix-experiment --model hf.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF/Q4_K_M --output evidence/m2-prefix.json",
+    "attention_precision": "PYTHONDONTWRITEBYTECODE=1 python3 -m alio cache-precision-experiment --model hf.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF/Q4_K_M --output evidence/m2-precision.json",
+    "prefix_repeat": "PYTHONDONTWRITEBYTECODE=1 python3 -m alio prefix-experiment --model hf.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF/Q4_K_M --output evidence/m2-prefix-repeat.json",
+    "adaptive": "PYTHONDONTWRITEBYTECODE=1 python3 -m alio adaptive-experiment --model hf.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF/Q4_K_M --output evidence/m3-adaptive.json",
+    "speculation": "PYTHONDONTWRITEBYTECODE=1 python3 -m alio speculation-experiment --model hf.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF/Q4_K_M --output evidence/m4-speculation.json",
+    "speculation_repeat": "PYTHONDONTWRITEBYTECODE=1 python3 -m alio speculation-experiment --model hf.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF/Q4_K_M --output evidence/m4-speculation-repeat.json",
+    "microbatch": "PYTHONDONTWRITEBYTECODE=1 python3 -m alio microbatch-experiment --model hf.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF/Q4_K_M --output evidence/m4-microbatch.json"
+  },
+  "observed_limits": [
+    {
+      "id": "L0-01",
+      "detail": "The native Metal baseline uses the installed Qwen3.5-9B-derived GGUF. A matching upstream GGUF was not discovered in the inspected locations. The installed Ollama NVFP4 tensor package requires separate validation."
+    },
+    {
+      "id": "L0-02",
+      "detail": "The 32,768-token allocation passed. Near-capacity requests passed at 1,024 and 4,096 tokens. Full-length 32,768-token ingestion, conversation growth, coding quality, and maximum context remain unverified."
+    },
+    {
+      "id": "L0-03",
+      "detail": "The two raw text fixtures and greedy token agreement verify a smoke path. Chat templates, tools, multimodal projection, and client interoperability are outside this evidence."
+    },
+    {
+      "id": "L0-04",
+      "detail": "MLX is importable, MLX-LM is absent from the probed Python, and this host provides no observed CUDA device."
+    },
+    {
+      "id": "L0-05",
+      "detail": "The run observes process RSS, buffer allocation sizes, and host pressure/swap counters. Total unified-memory peak, GPU utilization, memory bandwidth, energy, and numeric thermal state remain unmeasured."
+    },
+    {
+      "id": "L0-06",
+      "detail": "Two configurations in one host session establish reference points. Statistical significance, optimization benefit, and speedup targets remain unverified."
+    },
+    {
+      "id": "L2-01",
+      "detail": "Prefix reuse is opt-in and benchmarked with synthetic text in isolated processes. The unrelated case uses no cached tokens and checkpoint setup adds overhead."
+    },
+    {
+      "id": "L2-02",
+      "detail": "The precision benchmark provisions 32768 context tokens and processes prompts up to 3660 tokens. Quantized attention cache is experimental and defaults remain f16."
+    },
+    {
+      "id": "L3-01",
+      "detail": "Native adaptive evidence uses synthetic isolated requests at two measured prefix shapes. The report includes both follower latency and prime-plus-follower latency. Native behavior is verified with the balanced profile."
+    },
+    {
+      "id": "L3-02",
+      "detail": "Fresh prefill inside an existing checkpoint process still incurs checkpoint overhead. Automated selection bypasses reuse on unrelated prompts, while process-level switching only occurs during a rejected trial or failure."
+    },
+    {
+      "id": "L4-01",
+      "detail": "The n-gram gain applies to a synthetic prompt with repeated code and greedy decoding. Speculative mode changes at startup and remains disabled by default."
+    },
+    {
+      "id": "L4-02",
+      "detail": "The microbatch sweep allocated 32768 context tokens and exercised prompts up to 7308 tokens. A size of 256 reduced native compute and output allocations without clearing the latency gain gate."
+    }
+  ],
+  "resolved_failures": [
+    {
+      "condition": "llama.cpp version output was on stderr.",
+      "resolution": "Capture both streams and retain only version and compiler lines."
+    },
+    {
+      "condition": "Native allocator and offload records were absent from server verbosity level 3.",
+      "resolution": "Use the installed build's trace level 4 and validate startup markers before workload execution."
+    },
+    {
+      "condition": "Cached wired memory remained temporarily elevated after a profile shut down.",
+      "resolution": "Each profile now takes a fresh admission snapshot and waits within a bounded window for sufficient budget before launching."
+    }
+  ],
+  "next_task": {
+    "task": "Run a bounded long-running stability soak and broader coding fixtures on the pinned runtime, investigate failed larger-prefix calibration, and complete fresh-machine install and rollback fault injection before general production acceptance.",
+    "files": [
+      "OPERATIONS.rst",
+      "project/state.json",
+      "alio/service.py",
+      "scripts/install.py"
+    ]
+  },
+  "accepted_evidence_at_utc": "2026-12-08T17:41:27.248639+00:00",
+  "verification": {
+    "V0-01": {
+      "status": "passed",
+      "evidence": "evidence/discovery.json"
+    },
+    "V0-02": {
+      "status": "passed",
+      "evidence": "evidence/baseline.json"
+    },
+    "V0-03": {
+      "status": "passed",
+      "evidence": "evidence/baseline.json"
+    },
+    "V0-04": {
+      "status": "passed",
+      "tests": 9,
+      "failures": 0,
+      "skipped": 0,
+      "command": "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v"
+    },
+    "V1-01": {
+      "status": "passed",
+      "evidence": "evidence/m1-adapter.json",
+      "observed_at_utc": "2026-12-08T16:57:14.565220+00:00",
+      "tests": 11
+    },
+    "V1-02": {
+      "status": "passed",
+      "evidence": [
+        "evidence/m1-context-1024.json",
+        "evidence/m1-context-4096.json"
+      ],
+      "observed_at_utc": "2026-12-08T17:01:05.851863+00:00",
+      "tests": 13,
+      "failures": 0,
+      "skipped": 0
+    },
+    "V2-01": {
+      "status": "passed",
+      "evidence": [
+        "evidence/m2-prefix.json",
+        "evidence/m2-prefix-repeat.json"
+      ],
+      "observed_at_utc": "2026-12-08T17:20:28.522191+00:00",
+      "tests": 18,
+      "failures": 0,
+      "skipped": 0
+    },
+    "V2-02": {
+      "status": "passed",
+      "evidence": "evidence/m2-precision.json",
+      "observed_at_utc": "2026-12-08T17:18:04.283019+00:00"
+    },
+    "V3-01": {
+      "status": "passed",
+      "evidence": "evidence/m3-adaptive.json",
+      "observed_at_utc": "2026-12-08T17:41:27.248639+00:00"
+    },
+    "V3-02": {
+      "status": "passed",
+      "tests": 23,
+      "failures": 0,
+      "skipped": 0,
+      "command": "PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v"
+    },
+    "V4-01": {
+      "status": "passed",
+      "evidence": "evidence/m4-speculation.json",
+      "observed_at_utc": "2026-12-08T17:48:52.628179+00:00",
+      "tests": 27
+    },
+    "V4-02": {
+      "status": "passed",
+      "evidence": [
+        "evidence/m4-speculation.json",
+        "evidence/m4-speculation-repeat.json"
+      ],
+      "observed_at_utc": "2026-12-08T17:50:44.691981+00:00"
+    },
+    "V4-03": {
+      "status": "passed",
+      "evidence": "evidence/m4-microbatch.json",
+      "observed_at_utc": "2026-12-08T17:54:20.506548+00:00",
+      "tests": 30,
+      "failures": 0,
+      "skipped": 0
+    },
+    "V6-LOCAL-01": {
+      "status": "partial",
+      "evidence": "evidence/local-opencode-endpoint.json",
+      "observed_at_utc": "2026-12-08T18:35:00+00:00",
+      "passed": "Direct ALIO streaming, tool calls, authentication, same-session prefix reuse, and cross-session isolation. OpenCode v2.4.4 requests reached ALIO with session headers.",
+      "failed": "OpenCode answer delivery did not pass a correctness smoke test. Thinking-mode request retried HTTP 429 and did not return an answer. No-thinking requests often completed empty.",
+      "rollback": "Restored the original OpenCode default and disabled/unloaded the ALIO login agent."
+    },
+    "V6-CLI-01": {
+      "status": "passed",
+      "evidence": "evidence/terminal-client.json",
+      "tests": 37,
+      "failures": 0,
+      "scope": "Synthetic coding, exact-prefix replay, growing conversations, isolation, cancellation and recovery with thinking explicitly disabled."
+    },
+    "V6-OC-02": {
+      "status": "passed_scoped",
+      "evidence": "evidence/opencode-coding.json",
+      "tests": 40,
+      "failures": 0,
+      "scope": "Installed launcher, authenticated OpenCode provider, disposable-file read/edit correctness, and no transport errors or retries."
+    },
+    "V6-TUI-01": {
+      "status": "passed_scoped",
+      "tests": 44,
+      "evidence": "evidence/release-verification.json",
+      "scope": "Model/session selection, private selection config, unavailable-service behavior, and actual curses terminal navigation/help/quit."
+    }
+  },
+  "last_accepted_milestone": "M3",
+  "requirements_progress": {
+    "ALIO-201": {
+      "status": "partial",
+      "verified": "Native single-slot ownership, exact prefix bounds, benchmarked recurrent restoration and bounded checkpoint retention.",
+      "outstanding": "General cache lifecycle, cross-session services, broader restore-integrity verification, eviction policy comparisons, and persistence."
+    },
+    "ALIO-202": {
+      "status": "verified_experiment",
+      "verified": "Repeated prefix improvements and f16, q8_0, q4_0 attention memory and raw text smoke tests.",
+      "outstanding": "Perplexity, structured output, coding correctness, and long-context quality before promoting lossy precision."
+    },
+    "ALIO-301": {
+      "status": "partial",
+      "verified": "Two-candidate single-slot prefix selection, prefill classification, bounded rolling evidence, fault recovery, and deterministic cutoff tests.",
+      "outstanding": "Broader hardware bottleneck classification, additional validated candidate families, representative coding-agent traffic, and continuous monitoring across independent service requests."
+    },
+    "ALIO-302": {
+      "status": "implemented_scoped",
+      "verified": "Seven selectable profiles for the prefix experiment, configurable custom gain, balanced default, and conservative fresh-only policy choices."
+    },
+    "ALIO-401": {
+      "status": "partial",
+      "verified": "Native ngram-simple with lookup length 4 and draft cap 8 passed exact-output and performance gates twice on the repeated-code fixture. Speculation on new code and microbatch sizes 256 and 1024 failed the speed gate.",
+      "outstanding": "Draft-model compatibility, novel coding workloads, long-context quality gates, cache compression and pruning, mixed precision, and kernel profiling."
+    }
+  },
+  "research": "project/research.json",
+  "experimental_selection": {
+    "speculation": {
+      "default": "disabled",
+      "reproduced_fixtures": {
+        "repeated_code": "ngram_4_8"
+      },
+      "scope": "Exact synthetic fixture and startup configuration. Requests outside that scope use disabled speculation."
+    },
+    "microbatch": {
+      "default_tokens": 512,
+      "reason": "No candidate cleared the measured latency gain gate.",
+      "evidence": "evidence/m4-microbatch.json"
+    }
+  },
+  "completed_increment": "Local dashboard, operational commands, runtime snapshot installer, CI and truthful release documentation",
+  "local_opencode_integration": {
+    "status": "verified_scoped",
+    "default_model": "alio/qwen3.5-9b-abliterated",
+    "launcher": "/Users/davidren/.local/bin/alio",
+    "launch_agent": "enabled",
+    "thinking": false,
+    "context_tokens": 32768,
+    "output_limit": 2048,
+    "supported_model": "Pinned abliterated Q4_K_M GGUF only",
+    "provider_config": "/Users/davidren/.config/opencode/opencode.json",
+    "launcher_config": "/Users/davidren/.local/state/alio/opencode-managed.json",
+    "initial_failure_evidence": "evidence/local-opencode-endpoint.json",
+    "current_success_evidence": "evidence/opencode-coding.json",
+    "resolved": "Bounded queue admits one active request and up to two waiting, waiting at most 60 seconds. No-thinking and max_tokens compatibility are explicit in provider settings. Normal build-agent read/edit passed; test-only steps=1 is not configured.",
+    "cache_scope": {
+      "startup_calibration": {
+        "enabled": true,
+        "cases": [
+          {
+            "prompt_tokens": 2618,
+            "cached_tokens": 2614,
+            "cold_prefill_ms": 3461.339,
+            "cached_prefill_ms": 52.228,
+            "passed": true
+          },
+          {
+            "prompt_tokens": 7018,
+            "cached_tokens": 7014,
+            "cold_prefill_ms": 9287.53,
+            "cached_prefill_ms": 55.317,
+            "passed": true
+          }
+        ]
+      },
+      "long_prompt_policy": "Fresh prefill above calibrated maximum; larger calibration failed with RemoteDisconnected and was rejected."
+    },
+    "other_models": "Ollama entries remain selectable through their own backend and are not claimed to use ALIO optimizations."
+  },
+  "terminal_integration": {
+    "status": "verified_scoped",
+    "service": "Authenticated loopback 127.0.0.1:8097, user LaunchAgent local.alio.opencode",
+    "model": "qwen3.5-9b-abliterated Q4_K_M",
+    "context_tokens": 32768,
+    "interactive_command": "python3 -B -m alio chat --no-thinking",
+    "one_shot_command": "python3 -B -m alio chat --no-thinking \"Write a Python square function.\"",
+    "verification_command": "python3 -B -m alio client-check --output evidence/terminal-client.json",
+    "working_directory": "/Users/davidren/Documents/kvi",
+    "persistence": "Conversation history lives only in terminal process memory. Native idle sleep is enabled; disk cache persistence is disabled.",
+    "limitations": [
+      "Thinking-mode smoke produced an empty answer. Explicit --no-thinking is verified only on synthetic fixtures.",
+      "The default OpenCode configuration is unchanged. Other Ollama formats are not optimized by this service.",
+      "A dedicated gateway overhead benchmark, broader coding correctness and long-running stability remain outstanding."
+    ]
+  },
+  "release_status": "verified_local_preview",
+  "production_gaps": [
+    "Multi-day unattended stability soak",
+    "Broad coding-quality evaluation",
+    "Fresh-machine installation and rollback fault injection",
+    "Large-prefix native transport failure investigation",
+    "CUDA, Windows and MLX portability"
+  ]
+}
