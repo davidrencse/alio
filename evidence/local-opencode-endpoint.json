@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "status": "partial",
+  "tool_call": true,
+  "auth_rejection_http": 401,
+  "streaming": true,
+  "scope_replay": [
+    {
+      "cached_tokens": 0,
+      "prefill_ms": 3722.12
+    },
+    {
+      "cached_tokens": 2820,
+      "prefill_ms": 51.249
+    },
+    {
+      "cached_tokens": 0,
+      "prefill_ms": 3722.674
+    }
+  ],
+  "service": {
+    "model": "qwen3.5-9b-abliterated",
+    "context_tokens": 32768,
+    "ready": true,
+    "startup": {
+      "model_sha256": "ea1858ef4dc4b648b8dbb44612962a0333e945060dd0545ac0f28d7c4416e4b3",
+      "llama_cpp": "version: 1.1.1 (build 12977, commit 1579b0254)\nbuilt with AppleClang 21.0.0.21000401 for Darwin arm64",
+      "admission": {
+        "device_id": "MTL0",
+        "ceiling_bytes": 11638145024,
+        "estimated_total_bytes": 9062180224,
+        "os_reserve_bytes": 3221225472,
+        "wired_and_compressed_bytes": 2291548160,
+        "metal_headroom_bytes": 1073741824
+      },
+      "started_at_utc": "2026-12-08T18:07:22.967091+00:00",
+      "pid": 65799
+    },
+    "prefix_calibration": {
+      "enabled": true,
+      "cases": [
+        {
+          "prompt_tokens": 2618,
+          "cached_tokens": 2614,
+          "cold_prefill_ms": 3436.001,
+          "cached_prefill_ms": 52.27,
+          "passed": true
+        },
+        {
+          "prompt_tokens": 7018,
+          "cached_tokens": 7014,
+          "cold_prefill_ms": 9235.696,
+          "cached_prefill_ms": 54.505,
+          "passed": true
+        }
+      ]
+    },
+    "completed_requests": 4,
+    "scoped_requests": 3,
+    "cache_requests": 1,
+    "cached_tokens": 2820,
+    "guard_error": null
+  },
+  "direct_endpoint_validation": {
+    "status": "passed",
+    "authenticated_streaming": true,
+    "tool_call": true,
+    "unauthenticated_request_rejected_http": 401,
+    "same_session_prefix_reuse": {
+      "tokens": 2820,
+      "cold_prefill_ms": 3722.12,
+      "cached_prefill_ms": 51.249
+    },
+    "different_session_prefix_reuse": {
+      "tokens": 0,
+      "prefill_ms": 3722.674
+    }
+  },
+  "opencode_client_validation": {
+    "version": "2.4.4",
+    "model_discovery": true,
+    "authenticated_requests_reached_alio": true,
+    "session_headers_observed": [
+      "x-opencode-session",
+      "x-opencode-session-id",
+      "x-session-id"
+    ],
+    "normal_reasoning_smoke": "failed: CLI retried HTTP 429 while the single native inference slot remained occupied; no answer event arrived before the client exited",
+    "no_thinking_smoke": "failed: native stream completed, but repeated ordinary prompts produced zero content bytes and no OpenCode text event; one exact-string attempt returned bytes but no text event",
+    "default_changed": false
+  },
+  "installed_user_state": {
+    "opencode_config": "restored from pre-ALIO backup",
+    "default_model": "ollama/qwen3.5-9b-abliterated",
+    "alio_launch_agent": "disabled and unloaded",
+    "provider_available_in_opencode": false
+  },
+  "limitations": [
+    "Only the verified abliterated Q4_K_M GGUF is supported by the native ALIO service.",
+    "The qwen3.5-9b-32k and qwen3.5:9b-mtp-nvfp4 Ollama packages were not routed through ALIO because they are safetensors packages and do not match the verified GGUF artifact.",
+    "OpenCode request routing and session headers were verified, but end-to-end answer delivery was not. ALIO was removed from the default OpenCode route pending a compatible stream and output fix."
+  ]
+}
