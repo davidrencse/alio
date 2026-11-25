@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "status": "rejected",
+  "attempt": "Extend startup prefix calibration from approximately 7K to 14K tokens at an unchanged 32K native context.",
+  "observed_error_type": "RemoteDisconnected",
+  "stage": "warmup",
+  "decision": "Restore the verified 2.6K and 7K calibration cases. Larger prompts use fresh prefill. No long-prefix speedup is claimed.",
+  "resource_budget_unchanged": true
+}

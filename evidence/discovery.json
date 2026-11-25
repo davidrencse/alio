@@ -1,0 +1,174 @@
+{
+  "schema_version": 1,
+  "hardware": {
+    "observed_at_utc": "2026-12-08T16:48:51.046121+00:00",
+    "os": "Darwin",
+    "os_version": "27.2.1",
+    "machine": "Mac18,5",
+    "cpu_architecture": "arm64",
+    "cpu_name": "Apple M6",
+    "physical_cores": 12,
+    "logical_cpus": 12,
+    "cpu_core_groups": [
+      {
+        "name": "Super",
+        "physical_cores": 2
+      },
+      {
+        "name": "Performance",
+        "physical_cores": 4
+      },
+      {
+        "name": "Efficiency",
+        "physical_cores": 6
+      }
+    ],
+    "physical_memory_bytes": 17179869184,
+    "storage": {
+      "volume_bytes": 245054767104,
+      "available_bytes": 138083024896
+    },
+    "devices": [
+      {
+        "id": "BLAS",
+        "name": "Accelerate",
+        "api": "BLAS",
+        "memory_kind": null,
+        "reported_capacity_mib": 0,
+        "reported_free_mib": 0,
+        "source": "llama-server --list-devices"
+      },
+      {
+        "id": "MTL0",
+        "name": "Apple M6",
+        "api": "Metal",
+        "memory_kind": "unified",
+        "reported_capacity_mib": 12124,
+        "reported_free_mib": 12123,
+        "source": "llama-server --list-devices"
+      }
+    ],
+    "graphics": [
+      {
+        "chipset": "Apple M6",
+        "gpu_cores": 12,
+        "metal_family_id": "spdisplays_metal4"
+      }
+    ],
+    "system_memory_free_percent": 90,
+    "memory_pressure": {
+      "darwin_pressure_level": 1,
+      "swapouts_pages": 0,
+      "swapins_pages": 0,
+      "vm_page_bytes": 16384,
+      "wired_pages": 91280,
+      "compressor_pages": 540
+    },
+    "thermal": {
+      "source": "pmset -g therm",
+      "thermal_warning_level": null,
+      "cpu_speed_limit_percent": null,
+      "no_thermal_warning_recorded": true
+    },
+    "available_ram_bytes": null,
+    "memory_bandwidth_bytes_s": null,
+    "cpu_utilization": null,
+    "gpu_utilization": null,
+    "energy_joules": null
+  },
+  "runtimes": {
+    "llama-server": {
+      "version": "version: 1.1.1 (build 12977, commit 1579b0254)\nbuilt with AppleClang 21.0.0.21000401 for Darwin arm64"
+    },
+    "llama-bench": {
+      "version": "version: 1.1.1 (build 12977, commit 1579b0254)\nbuilt with AppleClang 21.0.0.21000401 for Darwin arm64"
+    },
+    "ollama": {
+      "version": "ollama version is 0.40.21"
+    },
+    "mlx": {
+      "importable": true
+    },
+    "mlx_lm": {
+      "importable": false
+    }
+  },
+  "models": {
+    "ollama": [
+      {
+        "tag": "hf.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF/Q4_K_M",
+        "layer_count": 3,
+        "present_layer_count": 3,
+        "present_layer_bytes": 6251275578,
+        "gguf": [
+          {
+            "sha256": "ea1858ef4dc4b648b8dbb44612962a0333e945060dd0545ac0f28d7c4416e4b3",
+            "blob": "sha256-ea1858ef4dc4b648b8dbb44612962a0333e945060dd0545ac0f28d7c4416e4b3",
+            "bytes": 5627045248
+          }
+        ],
+        "representation": "Ollama GGUF"
+      },
+      {
+        "tag": "registry.ollama.ai/huihui_ai/qwen3-abliterated/8b",
+        "layer_count": 5,
+        "present_layer_count": 5,
+        "present_layer_bytes": 5027793555,
+        "gguf": [
+          {
+            "sha256": "6da140c19a3625dc4e98e57a2d87cab5b5613854402f1f389def4540037541ab",
+            "blob": "sha256-6da140c19a3625dc4e98e57a2d87cab5b5613854402f1f389def4540037541ab",
+            "bytes": 5027779392
+          }
+        ],
+        "representation": "Ollama GGUF"
+      },
+      {
+        "tag": "registry.ollama.ai/library/nomic-embed-text/latest",
+        "layer_count": 4,
+        "present_layer_count": 4,
+        "present_layer_bytes": 274302738,
+        "gguf": [
+          {
+            "sha256": "970aa74c0a90ef7482477cf803618e776e173c007bf957f635f1015bfcfef0e6",
+            "blob": "sha256-970aa74c0a90ef7482477cf803618e776e173c007bf957f635f1015bfcfef0e6",
+            "bytes": 274290656
+          }
+        ],
+        "representation": "Ollama GGUF"
+      },
+      {
+        "tag": "registry.ollama.ai/library/qwen3.5/9b-mtp-nvfp4",
+        "layer_count": 787,
+        "present_layer_count": 787,
+        "present_layer_bytes": 7639444594,
+        "gguf": [],
+        "representation": "Ollama tensor package"
+      }
+    ],
+    "standalone_by_extension": {
+      ".gguf": [],
+      ".safetensors": [
+        {
+          "name": "models--stable-diffusion-v1-5--stable-diffusion-inpainting/snapshots/8a4288a76071f7280aedbdb3253bdb9e9d5d84bb/text_encoder/model.fp16.safetensors",
+          "bytes": 246144864
+        },
+        {
+          "name": "models--stable-diffusion-v1-5--stable-diffusion-inpainting/snapshots/8a4288a76071f7280aedbdb3253bdb9e9d5d84bb/unet/diffusion_pytorch_model.fp16.safetensors",
+          "bytes": 1719154104
+        },
+        {
+          "name": "models--stable-diffusion-v1-5--stable-diffusion-inpainting/snapshots/8a4288a76071f7280aedbdb3253bdb9e9d5d84bb/vae/diffusion_pytorch_model.fp16.safetensors",
+          "bytes": 167335342
+        }
+      ]
+    },
+    "standalone_roots_checked": [
+      "~/Documents/kvi/models",
+      "~/Models",
+      "~/.cache/llama.cpp",
+      "~/.lmstudio/models",
+      "~/.cache/huggingface/hub"
+    ]
+  }
+}
