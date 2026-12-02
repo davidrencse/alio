@@ -1,0 +1,29 @@
+{
+  "opencode_version": "2.4.4",
+  "exit_code": 0,
+  "tool_events": [
+    {
+      "name": "read",
+      "status": "error"
+    },
+    {
+      "name": "read",
+      "status": "completed"
+    }
+  ],
+  "function_ast_correct": false,
+  "source_unchanged": true,
+  "retry_count": 0,
+  "error_count": 0,
+  "event_types": [
+    "step_start",
+    "tool_use",
+    "step_finish",
+    "step_start",
+    "tool_use",
+    "step_finish",
+    "step_start",
+    "text",
+    "step_finish"
+  ]
+}
