@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "status": "passed",
+  "launcher": "alio",
+  "provider": "alio/qwen3.5-9b-abliterated",
+  "opencode_version": "opencode v2.4.4",
+  "exit_code": 0,
+  "tool_events": [
+    {
+      "name": "read",
+      "status": "completed"
+    },
+    {
+      "name": "edit",
+      "status": "completed"
+    }
+  ],
+  "edited_file_correct": true,
+  "retry_count": 0,
+  "error_count": 0,
+  "scope": "One disposable-file read and edit task with no thinking; AST verification without executing generated code.",
+  "limitations": [
+    "Does not establish general coding quality or long-running stability.",
+    "No claim of cache reuse for tool-heavy prompts above the calibrated prefix limit."
+  ]
+}
