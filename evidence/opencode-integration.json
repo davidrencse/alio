@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "status": "passed_scoped",
+  "service_ready": true,
+  "guard_error": null,
+  "context_tokens": 32768,
+  "prefix_calibration": {
+    "enabled": true,
+    "cases": [
+      {
+        "prompt_tokens": 2618,
+        "cached_tokens": 2614,
+        "cold_prefill_ms": 3461.339,
+        "cached_prefill_ms": 52.228,
+        "passed": true
+      },
+      {
+        "prompt_tokens": 7018,
+        "cached_tokens": 7014,
+        "cold_prefill_ms": 9287.53,
+        "cached_prefill_ms": 55.317,
+        "passed": true
+      }
+    ]
+  },
+  "runtime": {
+    "model_sha256": "ea1858ef4dc4b648b8dbb44612962a0333e945060dd0545ac0f28d7c4416e4b3",
+    "llama_cpp": "version: 1.1.1 (build 12977, commit 1579b0254)\nbuilt with AppleClang 21.0.0.21000401 for Darwin arm64",
+    "admission": {
+      "device_id": "MTL0",
+      "ceiling_bytes": 11616272384,
+      "estimated_total_bytes": 9062180224,
+      "os_reserve_bytes": 3221225472,
+      "wired_and_compressed_bytes": 2342371328,
+      "metal_headroom_bytes": 1073741824
+    },
+    "started_at_utc": "2026-12-08T18:58:31.204254+00:00",
+    "pid": 81236
+  },
+  "installed_default": "alio/qwen3.5-9b-abliterated",
+  "installed_launcher": "/Users/davidren/.local/bin/alio",
+  "unit_tests": 40,
+  "native_task_verification": "evidence/opencode-coding.json",
+  "cache_limit": "Exact same-session prefixes only, from 2048 tokens to the maximum successful startup calibration prompt. Larger tool prompts use fresh prefill.",
+  "sources": [
+    "https://opencode.ai/docs/models/",
+    "https://opencode.ai/docs/config/",
+    "https://github.com/ggml-org/llama.cpp/blob/1579b0254/tools/server/server-context.cpp"
+  ]
+}
