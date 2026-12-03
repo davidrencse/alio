@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "status": "passed_scoped",
+  "unit_tests": 44,
+  "unit_failures": 0,
+  "unit_command": "python3 -B -m unittest discover -s tests -q",
+  "tui_live_probe": {
+    "terminal": "PTY",
+    "models_loaded": true,
+    "service_ready": true,
+    "session_tab": true,
+    "help": true,
+    "quit_exit_code": 0
+  },
+  "installer": "scripts/install.py staged the local runtime and its manifest successfully",
+  "release_status": "verified_local_preview",
+  "limitations_reference": "OPERATIONS.rst"
+}
