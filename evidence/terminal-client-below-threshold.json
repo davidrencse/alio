@@ -1,0 +1,241 @@
+{
+  "schema_version": 1,
+  "status": "rejected",
+  "completed_at_utc": "2026-12-08T18:45:41.363312+00:00",
+  "model": "qwen3.5-9b-abliterated",
+  "context_tokens": 32768,
+  "runtime": {
+    "model_sha256": "ea1858ef4dc4b648b8dbb44612962a0333e945060dd0545ac0f28d7c4416e4b3",
+    "llama_cpp": "version: 1.1.1 (build 12977, commit 1579b0254)\nbuilt with AppleClang 21.0.0.21000401 for Darwin arm64",
+    "admission": {
+      "device_id": "MTL0",
+      "ceiling_bytes": 11602083840,
+      "estimated_total_bytes": 9062180224,
+      "os_reserve_bytes": 3221225472,
+      "wired_and_compressed_bytes": 2356559872,
+      "metal_headroom_bytes": 1073741824
+    },
+    "started_at_utc": "2026-12-08T18:43:54.024976+00:00",
+    "pid": 76219
+  },
+  "prefix_calibration": {
+    "enabled": true,
+    "cases": [
+      {
+        "prompt_tokens": 2618,
+        "cached_tokens": 2614,
+        "cold_prefill_ms": 3464.835,
+        "cached_prefill_ms": 51.366,
+        "passed": true
+      },
+      {
+        "prompt_tokens": 7018,
+        "cached_tokens": 7014,
+        "cold_prefill_ms": 9313.128,
+        "cached_prefill_ms": 53.969,
+        "passed": true
+      }
+    ]
+  },
+  "sampling": {
+    "temperature": 0,
+    "seed": 42,
+    "thinking": false,
+    "max_tokens": 128
+  },
+  "comparison": "Same unmodified native runtime, fresh session prefill versus exact-prefix reuse through ALIO. Not a separate gateway-overhead benchmark.",
+  "rows": [
+    {
+      "iteration": 0,
+      "warmup": true,
+      "mode": "fresh",
+      "elapsed_seconds": 2.8455263340001693,
+      "first_text_seconds": 2.4455262089904863,
+      "finish_reason": "stop",
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 1831,
+        "prompt_ms": 2441.338,
+        "prompt_per_token_ms": 1.3333358820316767,
+        "prompt_per_second": 749.9985663599223,
+        "predicted_n": 11,
+        "predicted_ms": 400.002,
+        "predicted_per_token_ms": 40.0002,
+        "predicted_per_second": 24.999875000624996
+      },
+      "function_ast_correct": true
+    },
+    {
+      "iteration": 0,
+      "warmup": true,
+      "mode": "repeat",
+      "elapsed_seconds": 2.8368398340098793,
+      "first_text_seconds": 2.4358062500105007,
+      "finish_reason": "stop",
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 1831,
+        "prompt_ms": 2432.982,
+        "prompt_per_token_ms": 1.328772255598034,
+        "prompt_per_second": 752.5744127987795,
+        "predicted_n": 11,
+        "predicted_ms": 400.993,
+        "predicted_per_token_ms": 40.0993,
+        "predicted_per_second": 24.93809118862424
+      },
+      "function_ast_correct": true
+    },
+    {
+      "iteration": 1,
+      "warmup": false,
+      "mode": "fresh",
+      "elapsed_seconds": 2.8404738329991233,
+      "first_text_seconds": 2.4398267079959624,
+      "finish_reason": "stop",
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 1831,
+        "prompt_ms": 2436.884,
+        "prompt_per_token_ms": 1.3309033315128345,
+        "prompt_per_second": 751.3693717058342,
+        "predicted_n": 11,
+        "predicted_ms": 400.745,
+        "predicted_per_token_ms": 40.0745,
+        "predicted_per_second": 24.953524061435573
+      },
+      "function_ast_correct": true
+    },
+    {
+      "iteration": 1,
+      "warmup": false,
+      "mode": "repeat",
+      "elapsed_seconds": 2.838688916992396,
+      "first_text_seconds": 2.4368676250014687,
+      "finish_reason": "stop",
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 1831,
+        "prompt_ms": 2434.211,
+        "prompt_per_token_ms": 1.3294434735117422,
+        "prompt_per_second": 752.194448221621,
+        "predicted_n": 11,
+        "predicted_ms": 401.837,
+        "predicted_per_token_ms": 40.1837,
+        "predicted_per_second": 24.885712365959336
+      },
+      "function_ast_correct": true
+    },
+    {
+      "iteration": 2,
+      "warmup": false,
+      "mode": "fresh",
+      "elapsed_seconds": 2.8403576250129845,
+      "first_text_seconds": 2.438768208012334,
+      "finish_reason": "stop",
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 1831,
+        "prompt_ms": 2435.9,
+        "prompt_per_token_ms": 1.3303659202621518,
+        "prompt_per_second": 751.6728929759022,
+        "predicted_n": 11,
+        "predicted_ms": 401.572,
+        "predicted_per_token_ms": 40.1572,
+        "predicted_per_second": 24.902134610978855
+      },
+      "function_ast_correct": true
+    },
+    {
+      "iteration": 2,
+      "warmup": false,
+      "mode": "repeat",
+      "elapsed_seconds": 2.833876082993811,
+      "first_text_seconds": 2.4315557910013013,
+      "finish_reason": "stop",
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 1831,
+        "prompt_ms": 2428.891,
+        "prompt_per_token_ms": 1.3265379574003278,
+        "prompt_per_second": 753.8419797347843,
+        "predicted_n": 11,
+        "predicted_ms": 402.258,
+        "predicted_per_token_ms": 40.2258,
+        "predicted_per_second": 24.859667178775812
+      },
+      "function_ast_correct": true
+    },
+    {
+      "iteration": 3,
+      "warmup": false,
+      "mode": "fresh",
+      "elapsed_seconds": 2.8407989169936627,
+      "first_text_seconds": 2.4383874170016497,
+      "finish_reason": "stop",
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 1831,
+        "prompt_ms": 2435.53,
+        "prompt_per_token_ms": 1.330163844893501,
+        "prompt_per_second": 751.7870853571911,
+        "predicted_n": 11,
+        "predicted_ms": 402.33,
+        "predicted_per_token_ms": 40.233,
+        "predicted_per_second": 24.855218353093235
+      },
+      "function_ast_correct": true
+    },
+    {
+      "iteration": 3,
+      "warmup": false,
+      "mode": "repeat",
+      "elapsed_seconds": 2.8370431670045946,
+      "first_text_seconds": 2.434128499997314,
+      "finish_reason": "stop",
+      "timings": {
+        "cache_n": 0,
+        "prompt_n": 1831,
+        "prompt_ms": 2431.41,
+        "prompt_per_token_ms": 1.3279137083560895,
+        "prompt_per_second": 753.0609810768237,
+        "predicted_n": 11,
+        "predicted_ms": 402.88,
+        "predicted_per_token_ms": 40.288,
+        "predicted_per_second": 24.821286735504373
+      },
+      "function_ast_correct": true
+    }
+  ],
+  "deterministic_outputs_equal": true,
+  "cache_counters_valid": false,
+  "median_fresh_prefill_ms": 2435.9,
+  "median_cached_prefill_ms": 2431.41,
+  "prefill_reduction_fraction": 0.001843261217619907,
+  "growing_conversation": {
+    "function_ast_correct": true,
+    "timings": {
+      "cache_n": 0,
+      "prompt_n": 1870,
+      "prompt_ms": 2568.742,
+      "prompt_per_token_ms": 1.3736588235294118,
+      "prompt_per_second": 727.9828024768543,
+      "predicted_n": 12,
+      "predicted_ms": 443.598,
+      "predicted_per_token_ms": 40.32709090909091,
+      "predicted_per_second": 24.79722631752172
+    }
+  },
+  "cross_session_isolation": true,
+  "cancellation": {
+    "interrupted": true,
+    "slot_release_seconds": 0.3115383749973262,
+    "followup_correct": true
+  },
+  "guard_error": null,
+  "limitations": [
+    "Synthetic Python fixtures are checked by AST without executing model output.",
+    "No-thinking mode is explicit and not a claim of equal quality to thinking mode.",
+    "Thinking mode, full coding-agent tasks, and gateway overhead versus direct backend require further verification.",
+    "No prompts or generated answers are persisted in this report."
+  ]
+}
