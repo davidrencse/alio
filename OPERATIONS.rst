@@ -52,3 +52,15 @@ An unattended multi-day soak, broader coding evaluation, dependency version
 lifecycle, fresh-machine install and rollback fault injection, larger-prefix
 transport debugging, and CUDA/MLX portability remain outstanding. There is no
 published general availability, quality-equivalence or universal speedup claim.
+
+Output truncation recovery
+--------------------------
+
+The ALIO provider advertises 8192 output tokens and a 24576-token input budget
+within the actual 32768-token context. Service generation has a 600-second
+deadline. Configuration migration aligns global, managed and dashboard-selection
+provider settings during installation, removing stale body-level token caps.
+Reload OpenCode configuration and reselect the ALIO model or reopen the client
+after migration. A long-response limit is finite; repeated or unbounded model
+output can still exhaust it. Existing partially edited files are not repaired
+automatically by changing token limits.

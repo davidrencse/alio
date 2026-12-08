@@ -15,7 +15,7 @@
   "notes": [
     "Use --show-reasoning to print reasoning to stderr. Thinking remains enabled unless --no-thinking is passed.",
     "Input and answers are displayed only in the terminal; reports contain counters and timings, not conversation text.",
-    "The OpenCode ALIO fast model explicitly disables thinking and limits per-response output to 2048 tokens. Other providers keep their own settings."
+    "The OpenCode ALIO fast model explicitly disables thinking and limits per-response output to 8192 tokens (24576-token input budget; 600-second service deadline). Other providers keep their own settings."
   ],
   "launcher": "alio",
   "opencode_resume": "alio resume",
@@ -24,5 +24,6 @@
   "opencode_models": "alio models",
   "minimal_terminal": "alio terminal",
   "verify_opencode": "python3 -B tests/verify_opencode.py",
-  "model_selection": "Use /models in OpenCode; type / to see native commands."
+  "model_selection": "Use /models in OpenCode; type / to see native commands.",
+  "verify_output_budget": "python3 -B tests/verify_output_budget.py"
 }

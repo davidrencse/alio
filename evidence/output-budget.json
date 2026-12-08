@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "status": "passed",
+  "fixture": "schema-constrained harmless JSON array",
+  "expected_items": 1400,
+  "content_correct": true,
+  "completion_marker": true,
+  "finish_reason": "stop",
+  "configured_output_tokens": 8192,
+  "previous_output_tokens": 2048,
+  "deadline_seconds": 600,
+  "elapsed_seconds": 112.78062304201012,
+  "timings": {
+    "cache_n": 0,
+    "prompt_n": 28,
+    "prompt_ms": 199.111,
+    "prompt_per_token_ms": 7.111107142857143,
+    "prompt_per_second": 140.62507847381613,
+    "predicted_n": 2802,
+    "predicted_ms": 112565.993,
+    "predicted_per_token_ms": 40.18778757586576,
+    "predicted_per_second": 24.88318119309799
+  },
+  "scope": "Verifies output can exceed the former cap and finish; not a quality or throughput benchmark.",
+  "unit_tests": 50,
+  "unit_failures": 0
+}

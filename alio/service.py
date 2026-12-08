@@ -26,7 +26,7 @@ REQUEST_BYTES = 1 << 20
 RESPONSE_BYTES = 4 << 20
 MIN_PREFIX = 2048
 MAX_OPTIMIZED_PROMPT = 8192
-REQUEST_SECONDS = 180
+REQUEST_SECONDS = 600
 SESSION_HEADERS = ("x-opencode-session-id", "x-opencode-session", "x-session-id")
 
 
@@ -315,6 +315,7 @@ def request_handler(state: ServiceState) -> type[BaseHTTPRequestHandler]:
                             self.send_json(200, reply)
                     state.finish(owner, tokens, cache, timings if isinstance(timings, dict) else {})
                     state.last_request = {
+                        "max_tokens": state.active_request["max_tokens"],
                         "elapsed_seconds": round(time.monotonic() - state.active_request["started_at"], 3),
                         "request_fields": state.active_request["body_fields"],
                         "stop_count": state.active_request["stop_count"],
@@ -324,6 +325,7 @@ def request_handler(state: ServiceState) -> type[BaseHTTPRequestHandler]:
                         "native_cached_tokens": timings.get("cache_n"),
                         "native_prompt_ms": timings.get("prompt_ms"),
                         "native_decode_ms": timings.get("predicted_ms"),
+                        "native_generated_tokens": timings.get("predicted_n"),
                         "response_streamed": body.get("stream") is True,
                         "stream_content_bytes": timings.get("stream_content_bytes"),
                         "stream_reasoning_bytes": timings.get("stream_reasoning_bytes"),

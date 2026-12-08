@@ -17,3 +17,13 @@ longer prefixes, model formats and unverified production milestones.
 
 Verification results are stored in evidence/. This changelog does not assign
 historical implementation dates to reconstructed Git commits.
+
+Output-budget correction
+-------------------------
+
+Aligned the OpenCode provider and all active saved configurations with the native
+8192-token output ceiling. Reserved a 24576-token input budget in the 32K context,
+extended the service deadline to 600 seconds, removed stale body-level output
+limits, and retained explicit user compaction settings while supplying defaults
+for a constrained local context. Added a synthetic long-response regression check
+and generated-token/requested-budget telemetry.

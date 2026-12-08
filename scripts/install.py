@@ -11,6 +11,8 @@ from pathlib import Path
 
 def install():
     root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(root))
+    from alio.configuration import migrate_installed
     if sys.platform != 'darwin':
         raise SystemExit('This verified installer supports macOS only. CUDA and other platforms remain experimental.')
     if not shutil.which('llama-server') or not shutil.which('opencode'):
@@ -21,6 +23,7 @@ def install():
     configuration = destination / 'opencode-managed.json'
     if not configuration.is_file():
         raise SystemExit('This release requires a locally verified model and provider configuration. Run discovery and admission before creating the service. No generic model is assumed compatible.')
+    changed = migrate_installed(Path.home())
     with tempfile.TemporaryDirectory(prefix='alio-stage-', dir=destination) as temporary:
         stage = Path(temporary)
         for directory in ('alio', 'project', 'evidence'):
@@ -61,7 +64,7 @@ def install():
             plistlib.dump(data, stream)
             path = Path(stream.name)
         os.replace(path, plist)
-    print('Installed verified runtime snapshot. Run alio restart when inference is idle.')
+    print(f'Installed runtime snapshot; aligned {len(changed)} provider configurations. Run alio restart when inference is idle.')
 
 
 if __name__ == '__main__':

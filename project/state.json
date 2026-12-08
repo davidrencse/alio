@@ -207,6 +207,16 @@
       "tests": 46,
       "evidence": "evidence/release-verification.json",
       "scope": "Model/session selection, private selection config, unavailable-service behavior, and actual curses terminal navigation/help/quit."
+    },
+    "V6-OUTPUT-01": {
+      "status": "passed",
+      "command": "python3 -B tests/verify_output_budget.py",
+      "evidence": [
+        "evidence/output-budget.json",
+        "evidence/opencode-output-budget.json"
+      ],
+      "scope": "Harmless schema-constrained JSON completion exceeding the old 2048-token cap; no reproduction of the user task.",
+      "tests": 50
     }
   },
   "last_accepted_milestone": "M3",
@@ -251,7 +261,7 @@
       "evidence": "evidence/m4-microbatch.json"
     }
   },
-  "completed_increment": "Local dashboard, operational commands, runtime snapshot installer, CI and truthful release documentation",
+  "completed_increment": "Fix OpenCode truncation by aligning persisted output budgets, request deadlines and small-window compaction defaults",
   "local_opencode_integration": {
     "status": "verified_scoped",
     "default_model": "alio/qwen3.5-9b-abliterated",
@@ -259,7 +269,7 @@
     "launch_agent": "enabled",
     "thinking": false,
     "context_tokens": 32768,
-    "output_limit": 2048,
+    "output_limit": 8192,
     "supported_model": "Pinned abliterated Q4_K_M GGUF only",
     "provider_config": "/Users/davidren/.config/opencode/opencode.json",
     "launcher_config": "/Users/davidren/.local/state/alio/opencode-managed.json",
@@ -288,7 +298,9 @@
       },
       "long_prompt_policy": "Fresh prefill above calibrated maximum; larger calibration failed with RemoteDisconnected and was rejected."
     },
-    "other_models": "Ollama entries remain selectable through their own backend and are not claimed to use ALIO optimizations."
+    "other_models": "Ollama entries remain selectable through their own backend and are not claimed to use ALIO optimizations.",
+    "input_limit": 24576,
+    "request_deadline_seconds": 600
   },
   "terminal_integration": {
     "status": "verified_scoped",

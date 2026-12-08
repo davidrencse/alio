@@ -114,6 +114,12 @@
       "pass": "Local-only model list, bounded cursor selection, trusted session IDs, private atomic model config, correct backend labeling, degraded service behavior, and curses terminal cleanup.",
       "evidence": "evidence/release-verification.json",
       "scope": "Local dashboard and launcher; not full M6 acceptance."
+    },
+    {
+      "id": "V6-OUTPUT-01",
+      "command": "python3 -B tests/verify_output_budget.py",
+      "evidence": "evidence/output-budget.json",
+      "pass": "A bounded synthetic structured completion generates more than 2048 tokens, produces the exact 1400-item JSON fixture, ends with stop and the stream completion marker, under the 8192-token budget and 600-second deadline."
     }
   ],
   "methodology": {

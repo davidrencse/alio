@@ -19,7 +19,8 @@ and settings. They do not inherit the ALIO cache implementation.
 
 The service uses a 32768-token context with Metal offload, Flash Attention and
 f16 attention cache. The OpenCode fast provider explicitly disables thinking and
-limits responses to 2048 tokens. Thinking mode has returned empty answers in
+allows responses up to 8192 tokens, reserves 24576 tokens for input, and bounds
+service requests at 600 seconds. Thinking mode has returned empty answers in
 smoke tests and is not validated for this integration. No universal coding-quality
 claim follows from the synthetic tasks used here.
 
