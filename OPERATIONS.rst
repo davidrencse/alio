@@ -1,0 +1,54 @@
+Local deployment acceptance and recovery
+=======================================
+
+The supported daily path is dashboard -> OpenCode -> authenticated ALIO endpoint
+-> pinned llama.cpp -> verified local GGUF. The separate Ollama path bypasses the
+ALIO service and is labeled accordingly in the model picker.
+
+Acceptance gates
+----------------
+
+* Unit, contract and concurrency tests must pass before staging a runtime.
+* Native startup must pass model/runtime identity, resource admission, memory
+  allocation and checkpoint validation. Failed prefix calibration disables reuse.
+* A deployment smoke test must return an actual nonempty answer.
+* The coding integration check must complete read/edit tool calls and leave a
+  correct AST in its disposable fixture, with no provider errors or retries.
+* Test evidence must identify scope. No synthetic result certifies general model
+  quality, long-running stability or another hardware platform.
+
+Configuration and sensitive data
+--------------------------------
+
+The repository contains no bearer key. The local key belongs to the logged-in
+user and must have mode 0600. The local state directory should have mode 0700.
+The native runtime has its own random credential and private ephemeral port.
+Its slot save directory is not writable and public slot save/restore operations
+are not exposed by the gateway. Cache persistence is disabled.
+
+The gateway accepts bounded text chat and one completion per request. Unsupported
+images, oversize bodies, conflicting session identities, invalid token counts and
+native override fields are rejected or prevented from reusing state. Remote
+binding and a multi-user security boundary are not supported deployment modes.
+
+Failure handling
+----------------
+
+HTTP 401 means the local credential is absent or wrong. HTTP 429 indicates the
+bounded queue is full. HTTP 503 means startup, an unhealthy backend or an expired
+queue wait. HTTP 502 indicates interrupted local inference. Partial streams are
+not marked successful. The terminal client rejects missing completion markers,
+unsupported finish reasons and empty answers.
+
+When a model fails repeatedly, keep the last working snapshot, preserve the safe
+failure report and inspect resource pressure. Do not enable quantization or
+speculation to hide an unexplained correctness failure. Confirm the Ollama
+fallback independently if it is needed.
+
+Remaining production work
+-------------------------
+
+An unattended multi-day soak, broader coding evaluation, dependency version
+lifecycle, fresh-machine install and rollback fault injection, larger-prefix
+transport debugging, and CUDA/MLX portability remain outstanding. There is no
+published general availability, quality-equivalence or universal speedup claim.

@@ -1,0 +1,14 @@
+name: Verify local control plane
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Unit and contract verification
+        run: python3 -B -m unittest discover -s tests -v
