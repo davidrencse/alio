@@ -574,5 +574,7 @@
       "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: Makefile, .github/workflows/verify.yml, README.rst, OPERATIONS.rst, CHANGELOG.rst. Includes 5 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
     }
   ],
-  "publishing_blocker": "Command-line Git has no GitHub credentials. Push failed with terminal prompts disabled."
+  "publishing_blocker": null,
+  "publication_status": "published",
+  "published_feature_branches": 40
 }

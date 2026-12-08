@@ -20,5 +20,10 @@
     "explicit_response_cleanup": true,
     "partial_stream_rejected": true
   },
-  "publication_status": "blocked_on_native_git_authentication"
+  "publication_status": "published",
+  "github_actions": {
+    "commit": "b89aef2825bf8840186166078d9916f959862c1e",
+    "conclusion": "success",
+    "url": "https://github.com/davidrencse/kvi/actions/runs/48142011374"
+  }
 }
