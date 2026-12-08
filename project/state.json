@@ -204,7 +204,7 @@
     },
     "V6-TUI-01": {
       "status": "passed_scoped",
-      "tests": 44,
+      "tests": 46,
       "evidence": "evidence/release-verification.json",
       "scope": "Model/session selection, private selection config, unavailable-service behavior, and actual curses terminal navigation/help/quit."
     }
@@ -313,5 +313,15 @@
     "Fresh-machine installation and rollback fault injection",
     "Large-prefix native transport failure investigation",
     "CUDA, Windows and MLX portability"
-  ]
+  ],
+  "publication": {
+    "repository": "https://github.com/davidrencse/kvi.git",
+    "status": "blocked_on_native_git_authentication",
+    "reconstruction_commits": 213,
+    "feature_branches": 40,
+    "merge_commits": 40,
+    "author": "redarmr <150967374+davidrencse@users.noreply.github.com>",
+    "github_pr_artifacts_created": 0,
+    "modeled_pr_metadata": "project/history-manifest.json"
+  }
 }

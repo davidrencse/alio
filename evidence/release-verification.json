@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "status": "passed_scoped",
-  "unit_tests": 44,
+  "unit_tests": 46,
   "unit_failures": 0,
   "unit_command": "python3 -B -m unittest discover -s tests -q",
   "tui_live_probe": {
@@ -14,5 +14,11 @@
   },
   "installer": "scripts/install.py staged the local runtime and its manifest successfully",
   "release_status": "verified_local_preview",
-  "limitations_reference": "OPERATIONS.rst"
+  "limitations_reference": "OPERATIONS.rst",
+  "stream_hardening": {
+    "deadline_seconds": 180,
+    "explicit_response_cleanup": true,
+    "partial_stream_rejected": true
+  },
+  "publication_status": "blocked_on_native_git_authentication"
 }

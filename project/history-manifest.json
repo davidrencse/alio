@@ -1,0 +1,578 @@
+{
+  "schema_version": 1,
+  "kind": "modeled_pull_request_history",
+  "repository_url": "https://github.com/davidrencse/kvi.git",
+  "historical_git_dates": "simulated; see project/history-provenance.json",
+  "initial_commit": "c79ae15da0e30d94d7926b980451a7bfe5890619",
+  "reconstructed_final_commit": "c7c6e8b5024a1cb7b2e61faa4a794dbc08423971",
+  "reconstructed_commits": 213,
+  "feature_merges": 40,
+  "github_pull_requests_created": 0,
+  "stages": [
+    {
+      "sequence": 1,
+      "branch": "feature/01-discovery",
+      "base": "c79ae15da0e30d94d7926b980451a7bfe5890619",
+      "head": "4530b39e0aa9131b6337b3f4472beaa6004f4899",
+      "merge": "104ba17fe3610b172f891842d7a18294fddee71e",
+      "title": "feat: integrate discovery delivery slice 01",
+      "files": [
+        "alio/discovery.py"
+      ],
+      "implementation_commits": 4,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: alio/discovery.py. Includes 4 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 2,
+      "branch": "feature/02-discovery",
+      "base": "104ba17fe3610b172f891842d7a18294fddee71e",
+      "head": "f995cf827986bb4d2e1aba86773431f457ca57ed",
+      "merge": "ca7b88f1fe0f936fffc0b82c8fcdd057b1392177",
+      "title": "feat: integrate discovery delivery slice 02",
+      "files": [
+        "alio/discovery.py"
+      ],
+      "implementation_commits": 4,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: alio/discovery.py. Includes 4 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 3,
+      "branch": "feature/03-discovery",
+      "base": "ca7b88f1fe0f936fffc0b82c8fcdd057b1392177",
+      "head": "d2d08f963cdbab78c8f8e34241dde5a591f63c03",
+      "merge": "5bafdf41b4c6d12fea0578b95a50fd6957d3bf62",
+      "title": "feat: integrate discovery delivery slice 03",
+      "files": [
+        "alio/discovery.py"
+      ],
+      "implementation_commits": 4,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: alio/discovery.py. Includes 4 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 4,
+      "branch": "feature/04-discovery",
+      "base": "5bafdf41b4c6d12fea0578b95a50fd6957d3bf62",
+      "head": "9881510a2fc000842156583bb6e2ac8992c2cd53",
+      "merge": "024d7068c3454f54265acf49424481c9275268c1",
+      "title": "feat: integrate discovery delivery slice 04",
+      "files": [
+        "alio/discovery.py"
+      ],
+      "implementation_commits": 5,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: alio/discovery.py. Includes 5 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 5,
+      "branch": "feature/05-gguf",
+      "base": "024d7068c3454f54265acf49424481c9275268c1",
+      "head": "7fab737dc404789078c930ead6dc0cd3f5e5ecd9",
+      "merge": "65594dd1e0df28e5b51151107fcfa7d6147900da",
+      "title": "feat: integrate gguf delivery slice 05",
+      "files": [
+        "alio/gguf.py"
+      ],
+      "implementation_commits": 4,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: alio/gguf.py. Includes 4 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 6,
+      "branch": "feature/06-gguf",
+      "base": "65594dd1e0df28e5b51151107fcfa7d6147900da",
+      "head": "15a92c4bada587920607837e22036c9869b7410e",
+      "merge": "d2781e360b9000411434515c52c6ca049d403e18",
+      "title": "feat: integrate gguf delivery slice 06",
+      "files": [
+        "alio/gguf.py",
+        "alio/llama_cpp.py"
+      ],
+      "implementation_commits": 4,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: alio/gguf.py, alio/llama_cpp.py. Includes 4 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 7,
+      "branch": "feature/07-llama-cpp",
+      "base": "d2781e360b9000411434515c52c6ca049d403e18",
+      "head": "c944f1b2f42131649cd8323449ed51d0a7b61132",
+      "merge": "346b0f2623bd7322a18ee99482457c4d546a3425",
+      "title": "feat: integrate llama-cpp delivery slice 07",
+      "files": [
+        "alio/llama_cpp.py"
+      ],
+      "implementation_commits": 5,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: alio/llama_cpp.py. Includes 5 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 8,
+      "branch": "feature/08-llama-cpp",
+      "base": "346b0f2623bd7322a18ee99482457c4d546a3425",
+      "head": "2506ffd09b8ec5be8c58d33d5db52e739b1f82ca",
+      "merge": "2e3628faf92c1977d9ee6cf2533593e668b588e6",
+      "title": "feat: integrate llama-cpp delivery slice 08",
+      "files": [
+        "alio/llama_cpp.py"
+      ],
+      "implementation_commits": 4,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: alio/llama_cpp.py. Includes 4 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 9,
+      "branch": "feature/09-llama-cpp",
+      "base": "2e3628faf92c1977d9ee6cf2533593e668b588e6",
+      "head": "e8ee52b9deaaeb8eebcad8cdf371b3dd658f5856",
+      "merge": "0513241c5a812164aff17f082f6d9269bb8a7fbc",
+      "title": "feat: integrate llama-cpp delivery slice 09",
+      "files": [
+        "alio/llama_cpp.py",
+        "alio/prefix.py"
+      ],
+      "implementation_commits": 4,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: alio/llama_cpp.py, alio/prefix.py. Includes 4 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 10,
+      "branch": "feature/10-prefix",
+      "base": "0513241c5a812164aff17f082f6d9269bb8a7fbc",
+      "head": "095d5ca0d1e6c31c108b7064989e27e8266c6d2a",
+      "merge": "0fb925f40aca90d1063338e6f512943ed84a50b1",
+      "title": "feat: integrate prefix delivery slice 10",
+      "files": [
+        "alio/prefix.py",
+        "alio/adaptive.py"
+      ],
+      "implementation_commits": 5,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: alio/prefix.py, alio/adaptive.py. Includes 5 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 11,
+      "branch": "feature/11-adaptive",
+      "base": "0fb925f40aca90d1063338e6f512943ed84a50b1",
+      "head": "c51d1e6810db49e4b7ec96f07fbf377470120b7a",
+      "merge": "6f29f4e4f9a9e6740fbefb1cac8088bff9483ffa",
+      "title": "feat: integrate adaptive delivery slice 11",
+      "files": [
+        "alio/adaptive.py"
+      ],
+      "implementation_commits": 4,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: alio/adaptive.py. Includes 4 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 12,
+      "branch": "feature/12-adaptive",
+      "base": "6f29f4e4f9a9e6740fbefb1cac8088bff9483ffa",
+      "head": "23bea5ebf336945cef599e1e9e3ace32527caa5a",
+      "merge": "e3d28de6e8a79cd90ff0728eeee8f069cc2761ad",
+      "title": "feat: integrate adaptive delivery slice 12",
+      "files": [
+        "alio/adaptive.py"
+      ],
+      "implementation_commits": 4,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: alio/adaptive.py. Includes 4 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 13,
+      "branch": "feature/13-speculation",
+      "base": "e3d28de6e8a79cd90ff0728eeee8f069cc2761ad",
+      "head": "1a612ee55497445af54d76642784d7b904218771",
+      "merge": "47a5f1d21bc9c3e0d45a35b923a5306d68f29b8b",
+      "title": "feat: integrate speculation delivery slice 13",
+      "files": [
+        "alio/speculation.py"
+      ],
+      "implementation_commits": 4,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: alio/speculation.py. Includes 4 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 14,
+      "branch": "feature/14-speculation",
+      "base": "47a5f1d21bc9c3e0d45a35b923a5306d68f29b8b",
+      "head": "0d8716c8e07c489cdac27010b16e529e9702ce9c",
+      "merge": "a083ccd36477e8e474d99f970331833da92be1f9",
+      "title": "feat: integrate speculation delivery slice 14",
+      "files": [
+        "alio/speculation.py",
+        "alio/baseline.py"
+      ],
+      "implementation_commits": 5,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: alio/speculation.py, alio/baseline.py. Includes 5 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 15,
+      "branch": "feature/15-baseline",
+      "base": "a083ccd36477e8e474d99f970331833da92be1f9",
+      "head": "44f1a33991f70c00b4f0cccac0e2e8f5a0e3722c",
+      "merge": "c147699a26754311eeb60cf8ae199629f74ece23",
+      "title": "feat: integrate baseline delivery slice 15",
+      "files": [
+        "alio/baseline.py"
+      ],
+      "implementation_commits": 4,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: alio/baseline.py. Includes 4 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 16,
+      "branch": "feature/16-baseline",
+      "base": "c147699a26754311eeb60cf8ae199629f74ece23",
+      "head": "5186a613ab2ee56e3cb11874c1aa5d2f2eac9350",
+      "merge": "e3503a8fab32cf045cc1a7e788113cf3b8ceaa56",
+      "title": "feat: integrate baseline delivery slice 16",
+      "files": [
+        "alio/baseline.py"
+      ],
+      "implementation_commits": 4,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: alio/baseline.py. Includes 4 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 17,
+      "branch": "feature/17-baseline",
+      "base": "e3503a8fab32cf045cc1a7e788113cf3b8ceaa56",
+      "head": "5fd917d876198482c9259def3f74ce2780a8491b",
+      "merge": "0e5cf22b5cf9dd8f9662855f5f3c801a249422ff",
+      "title": "feat: integrate baseline delivery slice 17",
+      "files": [
+        "alio/baseline.py"
+      ],
+      "implementation_commits": 5,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: alio/baseline.py. Includes 5 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 18,
+      "branch": "feature/18-baseline",
+      "base": "0e5cf22b5cf9dd8f9662855f5f3c801a249422ff",
+      "head": "d4aebae104c16bfabd657e47cee140d4e91f0bd7",
+      "merge": "3d51a8f9595b8fe6087c1e61ddb76d06a94c9dfe",
+      "title": "feat: integrate baseline delivery slice 18",
+      "files": [
+        "alio/baseline.py",
+        "alio/service.py"
+      ],
+      "implementation_commits": 4,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: alio/baseline.py, alio/service.py. Includes 4 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 19,
+      "branch": "feature/19-service",
+      "base": "3d51a8f9595b8fe6087c1e61ddb76d06a94c9dfe",
+      "head": "83af788cef9b658799f3a1f2c2304c052fa95695",
+      "merge": "cebbe11b1c8e42c576efe3c59028098c21dfd591",
+      "title": "feat: integrate service delivery slice 19",
+      "files": [
+        "alio/service.py"
+      ],
+      "implementation_commits": 4,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: alio/service.py. Includes 4 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 20,
+      "branch": "feature/20-service",
+      "base": "cebbe11b1c8e42c576efe3c59028098c21dfd591",
+      "head": "05d885768d19e8738d89b0f45431fcc252e4ac39",
+      "merge": "003a1b4a8d172273628ad1454e9527201202cf40",
+      "title": "feat: integrate service delivery slice 20",
+      "files": [
+        "alio/service.py"
+      ],
+      "implementation_commits": 5,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: alio/service.py. Includes 5 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 21,
+      "branch": "feature/21-service",
+      "base": "003a1b4a8d172273628ad1454e9527201202cf40",
+      "head": "12f6e45c7d556f8d40b3eb36cd5f8fd9b36928e9",
+      "merge": "768352ce4eed1c02b1c498da46a0e3b6417d2460",
+      "title": "feat: integrate service delivery slice 21",
+      "files": [
+        "alio/service.py",
+        "alio/client.py"
+      ],
+      "implementation_commits": 4,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: alio/service.py, alio/client.py. Includes 4 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 22,
+      "branch": "feature/22-client",
+      "base": "768352ce4eed1c02b1c498da46a0e3b6417d2460",
+      "head": "9f40d59d750eb01840916dac48568fa4e01afcb1",
+      "merge": "2ba13e5ea185e2ef38b287d1b4944ef0f954cd5c",
+      "title": "feat: integrate client delivery slice 22",
+      "files": [
+        "alio/client.py",
+        "alio/client_check.py"
+      ],
+      "implementation_commits": 4,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: alio/client.py, alio/client_check.py. Includes 4 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 23,
+      "branch": "feature/23-client-check",
+      "base": "2ba13e5ea185e2ef38b287d1b4944ef0f954cd5c",
+      "head": "f75b493a179547da639cd218af194d2d46a5db2a",
+      "merge": "4ec337a97d72717addbc5477cf3cecf84cf64d0f",
+      "title": "feat: integrate client-check delivery slice 23",
+      "files": [
+        "alio/client_check.py",
+        "alio/tui.py"
+      ],
+      "implementation_commits": 4,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: alio/client_check.py, alio/tui.py. Includes 4 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 24,
+      "branch": "feature/24-tui",
+      "base": "4ec337a97d72717addbc5477cf3cecf84cf64d0f",
+      "head": "76704d9a62ee94db3f39b6ce71e80697a1f96c4e",
+      "merge": "b216c20d217557487fec924bcaa3715707b4c939",
+      "title": "feat: integrate tui delivery slice 24",
+      "files": [
+        "alio/tui.py"
+      ],
+      "implementation_commits": 5,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: alio/tui.py. Includes 5 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 25,
+      "branch": "feature/25-tui",
+      "base": "b216c20d217557487fec924bcaa3715707b4c939",
+      "head": "19dd982c0eb15afe6e4cbaefe32090cce4bb7965",
+      "merge": "51007db3f003f274bc4abeb7cd454ac5056836cb",
+      "title": "feat: integrate tui delivery slice 25",
+      "files": [
+        "alio/tui.py",
+        "alio/launcher.py"
+      ],
+      "implementation_commits": 4,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: alio/tui.py, alio/launcher.py. Includes 4 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 26,
+      "branch": "feature/26-launcher",
+      "base": "51007db3f003f274bc4abeb7cd454ac5056836cb",
+      "head": "deae0a447f375491f7ed5c3fc1d010c2c742c6a6",
+      "merge": "f2bec10ad2bdb360b36d86c4192af277354596c1",
+      "title": "feat: integrate launcher delivery slice 26",
+      "files": [
+        "alio/launcher.py",
+        "alio/__main__.py"
+      ],
+      "implementation_commits": 4,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: alio/launcher.py, alio/__main__.py. Includes 4 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 27,
+      "branch": "feature/27---main--",
+      "base": "f2bec10ad2bdb360b36d86c4192af277354596c1",
+      "head": "79c11fcc66585f1f6b811f2b461d662e557baccb",
+      "merge": "6df0ae6c22be874dbfae412d8870c6a49b760f1b",
+      "title": "feat: integrate --main-- delivery slice 27",
+      "files": [
+        "alio/__main__.py",
+        "tests/test_adaptive.py",
+        "tests/test_client.py"
+      ],
+      "implementation_commits": 5,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: alio/__main__.py, tests/test_adaptive.py, tests/test_client.py. Includes 5 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 28,
+      "branch": "feature/28-test-launcher",
+      "base": "6df0ae6c22be874dbfae412d8870c6a49b760f1b",
+      "head": "1f03fa6b93360183c0e6806d638dc60b578c0174",
+      "merge": "82212325e5bfc7358e9df6d80283235b7120047f",
+      "title": "feat: integrate test-launcher delivery slice 28",
+      "files": [
+        "tests/test_launcher.py",
+        "tests/test_llama_cpp.py"
+      ],
+      "implementation_commits": 4,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: tests/test_launcher.py, tests/test_llama_cpp.py. Includes 4 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 29,
+      "branch": "feature/29-test-llama-cpp",
+      "base": "82212325e5bfc7358e9df6d80283235b7120047f",
+      "head": "52800e9e703319143432615d4982a527cd07198d",
+      "merge": "6c42882baac32ec2a60858ff5152c3ab336ab3f1",
+      "title": "feat: integrate test-llama-cpp delivery slice 29",
+      "files": [
+        "tests/test_llama_cpp.py",
+        "tests/test_m0.py"
+      ],
+      "implementation_commits": 4,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: tests/test_llama_cpp.py, tests/test_m0.py. Includes 4 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 30,
+      "branch": "feature/30-test-m0",
+      "base": "6c42882baac32ec2a60858ff5152c3ab336ab3f1",
+      "head": "e3290a6ee8ad01439150fea6ce71a64746b5969b",
+      "merge": "e7110b0f36cb1bcda944ce403e6c885316c59cde",
+      "title": "feat: integrate test-m0 delivery slice 30",
+      "files": [
+        "tests/test_m0.py",
+        "tests/test_microbatch.py"
+      ],
+      "implementation_commits": 5,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: tests/test_m0.py, tests/test_microbatch.py. Includes 5 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 31,
+      "branch": "feature/31-test-service",
+      "base": "e7110b0f36cb1bcda944ce403e6c885316c59cde",
+      "head": "62e828e31bfeb2d83b59355624794c4f9e536556",
+      "merge": "a63a06c09bceff4368c05616892bd407aa569d61",
+      "title": "feat: integrate test-service delivery slice 31",
+      "files": [
+        "tests/test_service.py",
+        "tests/test_speculation.py"
+      ],
+      "implementation_commits": 4,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: tests/test_service.py, tests/test_speculation.py. Includes 4 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 32,
+      "branch": "feature/32-test-speculation",
+      "base": "a63a06c09bceff4368c05616892bd407aa569d61",
+      "head": "e4eecc1db6eed3f3bf3c21264e93f235ef9cb29c",
+      "merge": "7d1ad672a5368f365263d84bcdaa1c82191fbcea",
+      "title": "feat: integrate test-speculation delivery slice 32",
+      "files": [
+        "tests/test_speculation.py",
+        "tests/test_tui.py",
+        "tests/verify_opencode.py"
+      ],
+      "implementation_commits": 4,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: tests/test_speculation.py, tests/test_tui.py, tests/verify_opencode.py. Includes 4 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 33,
+      "branch": "feature/33-verify-opencode",
+      "base": "7d1ad672a5368f365263d84bcdaa1c82191fbcea",
+      "head": "ee26345bf3ecd2e9f6d876dac2f2438a00d85986",
+      "merge": "4da1b0ba7a6954a2f90840b5b0dcac920c4b6c35",
+      "title": "feat: integrate verify-opencode delivery slice 33",
+      "files": [
+        "tests/verify_opencode.py",
+        "scripts/install.py",
+        "project/architecture.json"
+      ],
+      "implementation_commits": 4,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: tests/verify_opencode.py, scripts/install.py, project/architecture.json. Includes 4 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 34,
+      "branch": "feature/34-capabilities",
+      "base": "4da1b0ba7a6954a2f90840b5b0dcac920c4b6c35",
+      "head": "f388b081d8824cfdf1bb379d8e0d0b03f49b91d5",
+      "merge": "b03f6222d84339e0ef4a7cbc3621cdfda6470929",
+      "title": "feat: integrate capabilities delivery slice 34",
+      "files": [
+        "project/capabilities.json",
+        "project/local-commands.json",
+        "project/research.json",
+        "project/state.json",
+        "project/verification.json"
+      ],
+      "implementation_commits": 5,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: project/capabilities.json, project/local-commands.json, project/research.json, project/state.json, project/verification.json. Includes 5 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 35,
+      "branch": "feature/35-baseline",
+      "base": "b03f6222d84339e0ef4a7cbc3621cdfda6470929",
+      "head": "b93341e083dfdbb983dd1e7e79a0e20564f81aba",
+      "merge": "1c2ea26317370ff4bc1c3e5b2553cf1a7b745cbd",
+      "title": "feat: integrate baseline delivery slice 35",
+      "files": [
+        "evidence/baseline.json",
+        "evidence/discovery.json",
+        "evidence/extended-prefix-rejected.json",
+        "evidence/local-opencode-endpoint.json"
+      ],
+      "implementation_commits": 4,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: evidence/baseline.json, evidence/discovery.json, evidence/extended-prefix-rejected.json, evidence/local-opencode-endpoint.json. Includes 4 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 36,
+      "branch": "feature/36-m1-adapter",
+      "base": "1c2ea26317370ff4bc1c3e5b2553cf1a7b745cbd",
+      "head": "d579c03dd78ef052d8dc0ffbdfd1c07c3136fc35",
+      "merge": "6d371bb2d4da2955d348da14bf0a7183692bc8b4",
+      "title": "feat: integrate m1-adapter delivery slice 36",
+      "files": [
+        "evidence/m1-adapter.json",
+        "evidence/m1-context-1024.json",
+        "evidence/m1-context-4096.json",
+        "evidence/m2-precision.json"
+      ],
+      "implementation_commits": 4,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: evidence/m1-adapter.json, evidence/m1-context-1024.json, evidence/m1-context-4096.json, evidence/m2-precision.json. Includes 4 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 37,
+      "branch": "feature/37-m2-prefix-repeat",
+      "base": "6d371bb2d4da2955d348da14bf0a7183692bc8b4",
+      "head": "f16a661c6218bb009c52067ad2c7adcd5aad0729",
+      "merge": "18199c4dcc43ffd4fff3a8f90b060369a480d6ab",
+      "title": "feat: integrate m2-prefix-repeat delivery slice 37",
+      "files": [
+        "evidence/m2-prefix-repeat.json",
+        "evidence/m2-prefix.json",
+        "evidence/m3-adaptive.json",
+        "evidence/m4-microbatch.json",
+        "evidence/m4-speculation-repeat.json"
+      ],
+      "implementation_commits": 5,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: evidence/m2-prefix-repeat.json, evidence/m2-prefix.json, evidence/m3-adaptive.json, evidence/m4-microbatch.json, evidence/m4-speculation-repeat.json. Includes 5 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 38,
+      "branch": "feature/38-m4-speculation",
+      "base": "18199c4dcc43ffd4fff3a8f90b060369a480d6ab",
+      "head": "5366018f7886875b288fc156a030fe4e5faca2e3",
+      "merge": "6e6786eb14de823228c2eb24c3ebe5b8c11d53e8",
+      "title": "feat: integrate m4-speculation delivery slice 38",
+      "files": [
+        "evidence/m4-speculation.json",
+        "evidence/opencode-coding-expression.json",
+        "evidence/opencode-coding-initial.json",
+        "evidence/opencode-coding.json"
+      ],
+      "implementation_commits": 4,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: evidence/m4-speculation.json, evidence/opencode-coding-expression.json, evidence/opencode-coding-initial.json, evidence/opencode-coding.json. Includes 4 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 39,
+      "branch": "feature/39-opencode-integration",
+      "base": "6e6786eb14de823228c2eb24c3ebe5b8c11d53e8",
+      "head": "05b480cef87cc5533ebabbece384023c454a9c5a",
+      "merge": "ed4f71e0dabeacbe2a32efe05696ba5afa8062e1",
+      "title": "feat: integrate opencode-integration delivery slice 39",
+      "files": [
+        "evidence/opencode-integration.json",
+        "evidence/release-verification.json",
+        "evidence/terminal-client-below-threshold.json",
+        "evidence/terminal-client.json"
+      ],
+      "implementation_commits": 4,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: evidence/opencode-integration.json, evidence/release-verification.json, evidence/terminal-client-below-threshold.json, evidence/terminal-client.json. Includes 4 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    },
+    {
+      "sequence": 40,
+      "branch": "feature/40-Makefile",
+      "base": "ed4f71e0dabeacbe2a32efe05696ba5afa8062e1",
+      "head": "35c481e9deadecd06ed780137bb6a6b585b9a06f",
+      "merge": "c7c6e8b5024a1cb7b2e61faa4a794dbc08423971",
+      "title": "feat: integrate Makefile delivery slice 40",
+      "files": [
+        "Makefile",
+        ".github/workflows/verify.yml",
+        "README.rst",
+        "OPERATIONS.rst",
+        "CHANGELOG.rst"
+      ],
+      "implementation_commits": 5,
+      "modeled_pull_request_body": "Retrospective source reconstruction, not a historical review. Adds actual staged implementation units in: Makefile, .github/workflows/verify.yml, README.rst, OPERATIONS.rst, CHANGELOG.rst. Includes 5 content commits. The merge preserves the feature head with two-parent no-fast-forward topology. No passing checks or past release dates are implied by this partial source snapshot. Final executable verification is recorded separately in evidence/release-verification.json."
+    }
+  ],
+  "publishing_blocker": "Command-line Git has no GitHub credentials. Push failed with terminal prompts disabled."
+}

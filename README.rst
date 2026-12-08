@@ -172,3 +172,23 @@ Git dates model a development sequence; they are not dates of actual implementat
 benchmark execution, review or release. GitHub pull requests for reconstruction
 are created when the repository is populated. Measurements retain their actual
 recorded timestamps. See project/history-provenance.json.
+
+Publishing the reconstructed source
+-----------------------------------
+
+The requested remote is https://github.com/davidrencse/kvi.git. The local history
+uses the connected account's profile name and verified account-specific GitHub
+noreply address for both author and committer. No additional attribution trailer
+is added. Forty feature merges and their modeled pull-request metadata are
+recorded in project/history-manifest.json. That file does not claim that actual
+GitHub pull requests existed historically or have been created.
+
+Command-line Git must be authenticated before publishing the exact local commit
+objects. Once authentication is configured, run::
+
+    python3 -B scripts/publish.py
+
+The publishing script audits identity, repository URL and clean state, then pushes
+main and the feature branches. It never force pushes and does not create GitHub
+PR artifacts. The connected source-control API cannot override this release's
+explicit commit author/date requirements, so it is not used as an upload fallback.
