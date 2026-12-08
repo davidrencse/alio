@@ -113,3 +113,28 @@ class RequestAdmissionTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
             worker.join(5)
+
+
+class StreamDeadlineTests(unittest.TestCase):
+    def test_ping_stream_cannot_keep_generation_alive_beyond_deadline(self):
+        import io
+        from alio.service import REQUEST_SECONDS
+        state = ServiceState(Mock(), 'local-test', {'enabled': False}, {}, {})
+        state.active_request = {'started_at': 0.0}
+        handler_type = request_handler(state)
+        handler = handler_type.__new__(handler_type)
+        handler.wfile = io.BytesIO()
+        with patch('alio.service.time.monotonic', return_value=REQUEST_SECONDS + 1):
+            with self.assertRaisesRegex(ValueError, 'deadline'):
+                handler.relay(io.BytesIO(b': ping\n\n'))
+
+    def test_partial_stream_is_not_treated_as_successful(self):
+        import io
+        state = ServiceState(Mock(), 'local-test', {'enabled': False}, {}, {})
+        state.active_request = {'started_at': 0.0}
+        handler_type = request_handler(state)
+        handler = handler_type.__new__(handler_type)
+        handler.wfile = io.BytesIO()
+        with patch('alio.service.time.monotonic', return_value=1):
+            with self.assertRaisesRegex(ValueError, 'before completion'):
+                handler.relay(io.BytesIO(b'data: {"choices":[]}\n\n'))

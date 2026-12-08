@@ -26,6 +26,7 @@ REQUEST_BYTES = 1 << 20
 RESPONSE_BYTES = 4 << 20
 MIN_PREFIX = 2048
 MAX_OPTIMIZED_PROMPT = 8192
+REQUEST_SECONDS = 180
 SESSION_HEADERS = ("x-opencode-session-id", "x-opencode-session", "x-session-id")
 
 
@@ -290,8 +291,10 @@ def request_handler(state: ServiceState) -> type[BaseHTTPRequestHandler]:
                 sent = False
                 try:
                     tokens, cache = state.prepare(body, owner)
-                    with contextlib.closing(state.native.native_connection()) as connection:
-                        response = state.native.native_request(connection, self.path, body)
+                    with contextlib.ExitStack() as resources:
+                        connection = resources.enter_context(contextlib.closing(state.native.native_connection()))
+                        response = resources.enter_context(contextlib.closing(
+                            state.native.native_request(connection, self.path, body)))
                         if response.status != 200:
                             self.fail(response.status, "The local model could not complete this request")
                             return
@@ -343,6 +346,8 @@ def request_handler(state: ServiceState) -> type[BaseHTTPRequestHandler]:
                                       "stream_tool_call_count": 0}
             total = 0
             while line := response.readline(REQUEST_BYTES + 1):
+                if time.monotonic() - state.active_request['started_at'] > REQUEST_SECONDS:
+                    raise ValueError('Native generation exceeded its deadline')
                 total += len(line)
                 if len(line) > REQUEST_BYTES or total > RESPONSE_BYTES:
                     raise ValueError("Native stream exceeded the response limit")
@@ -430,7 +435,7 @@ def serve(selector: str, backend: str, port: int, key_file: Path, *, log_file: P
                   if group["name"] in ("Performance", "Super"))
     with tempfile.TemporaryDirectory(prefix="alio-slot-actions-") as private_slot_path:
         os.chmod(private_slot_path, 0o500)
-        config = ServerConfiguration(model_path.resolve(), admitted["device_id"], CONTEXT, 180,
+        config = ServerConfiguration(model_path.resolve(), admitted["device_id"], CONTEXT, REQUEST_SECONDS,
                                      explicit_gpu_offload=True, cpu_threads=threads,
                                      context_checkpoints=2, force_flash_attention=True, chat_model=MODEL_ID,
                                      slot_actions=Path(private_slot_path))
@@ -472,7 +477,10 @@ def serve(selector: str, backend: str, port: int, key_file: Path, *, log_file: P
 
                     signal.signal(signal.SIGTERM, shutdown)
                     signal.signal(signal.SIGINT, shutdown)
+                    if log_file.exists() and log_file.stat().st_size > 1 << 20:
+                        os.replace(log_file, log_file.with_suffix(log_file.suffix + '.previous'))
                     with log_file.open("a") as log:
+                        os.chmod(log_file, 0o600)
                         json.dump(state.status(), log, allow_nan=False)
                         log.write("\n")
                     httpd.serve_forever(poll_interval=0.2)
