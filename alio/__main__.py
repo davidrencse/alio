@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from . import adaptive, baseline, client, client_check, discovery, service
+from . import adaptive, baseline, client, client_check, discovery, replay_check, service
 
 
 def output(report: dict[str, Any], path: Path | None) -> None:
@@ -52,6 +52,11 @@ def main() -> int:
                                      default=Path.home() / ".local/state/alio/opencode.key")
     client_verification.add_argument("--output", type=Path)
     client_verification.add_argument("--long-prefix", action="store_true")
+    replay_verification = commands.add_parser("replay-check")
+    replay_verification.add_argument("--port", type=int, default=8097)
+    replay_verification.add_argument("--key-file", type=Path,
+                                     default=Path.home() / ".local/state/alio/opencode.key")
+    replay_verification.add_argument("--output", type=Path)
     discover = commands.add_parser("discover")
     local_service = commands.add_parser("serve")
     local_service.add_argument("--model", required=True)
@@ -77,6 +82,10 @@ def main() -> int:
         command.add_argument("--output", type=Path)
     arguments = parser.parse_args()
     try:
+        if arguments.command == "replay-check":
+            report = replay_check.execute(arguments.key_file, arguments.port)
+            output(report, arguments.output)
+            return int(report["status"] != "passed")
         if arguments.command == "client-check":
             report = client_check.execute(arguments.key_file, arguments.port, arguments.long_prefix)
             output(report, arguments.output)

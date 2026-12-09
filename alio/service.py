@@ -193,8 +193,10 @@ class ServiceState:
         self.scoped_requests = 0
         self.active_request: dict[str, Any] | None = None
         self.last_request: dict[str, Any] | None = None
+        self.exact_replay_attempts = 0
+        self.prefix_restore_attempts = 0
 
-    def prepare(self, body: dict[str, Any], owner: str | None) -> tuple[list[int], int]:
+    def prepare(self, body: dict[str, Any], owner: str | None, *, force_restore: bool = False) -> tuple[list[int], int]:
         if self.dirty and (owner is None or owner != self.owner or not self.tokens):
             erase_slot(self.native)
             self.dirty = False
@@ -202,7 +204,10 @@ class ServiceState:
         common = shared_prefix(self.tokens, tokens) if owner and owner == self.owner else 0
         validated_max = max((case["prompt_tokens"] for case in self.calibration.get("cases", [])), default=0)
         reusable = common if MIN_PREFIX <= common and max(len(tokens), len(self.tokens)) <= validated_max else 0
-        if reusable:
+        if reusable and not force_restore and tokens == self.tokens:
+            self.exact_replay_attempts += 1
+        elif reusable:
+            self.prefix_restore_attempts += 1
             try:
                 normalized = restore_prompt(self.native, self.tokens)
                 reusable = shared_prefix(normalized, tokens)
@@ -244,6 +249,10 @@ class ServiceState:
             "cache_requests": self.cache_requests, "cached_tokens": self.cached_tokens,
             "guard_error": self.monitor.get("error"),
             "active_request": self.active_request, "last_request": self.last_request,
+            "exact_replay_attempts": self.exact_replay_attempts,
+            "prefix_restore_attempts": self.prefix_restore_attempts,
+            "monitor_samples": self.monitor.get("samples", 0),
+            "sampled_peak_native_rss_bytes": self.monitor.get("rss_bytes") or None,
         }
 
 
@@ -300,6 +309,10 @@ def request_handler(state: ServiceState) -> type[BaseHTTPRequestHandler]:
             if not state.status()["ready"]:
                 self.fail(503, "ALIO backend is unavailable")
                 return
+            validation = self.headers.get_all("x-alio-prefix-validation", ["auto"])
+            if len(validation) != 1 or validation[0] not in ("auto", "full"):
+                self.fail(400, "Prefix validation mode must be auto or full")
+                return
             lengths = self.headers.get_all("Content-Length", [])
             if (len(lengths) != 1 or not re.fullmatch(r"[0-9]{1,8}", lengths[0]) or
                     self.headers.get("Transfer-Encoding") is not None):
@@ -345,7 +358,7 @@ def request_handler(state: ServiceState) -> type[BaseHTTPRequestHandler]:
                 }
                 sent = False
                 try:
-                    tokens, cache = state.prepare(body, owner)
+                    tokens, cache = state.prepare(body, owner, force_restore=validation[0] == "full")
                     with contextlib.ExitStack() as resources:
                         connection = resources.enter_context(contextlib.closing(state.native.native_connection()))
                         response = resources.enter_context(contextlib.closing(

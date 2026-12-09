@@ -67,7 +67,7 @@ class RequestAdmissionTests(unittest.TestCase):
             return original_lock.acquire(*args, **kwargs)
         state.busy.acquire.side_effect = acquire
         calls = []
-        def prepare(body, owner):
+        def prepare(body, owner, *, force_restore=False):
             calls.append(owner)
             if len(calls) == 1:
                 entered.set()
@@ -217,8 +217,58 @@ class GeneratedPrefixEvidenceTests(unittest.TestCase):
                 patch('alio.service.restore_prompt', side_effect=ValueError('invalid probe')), \
                 patch('alio.service.erase_slot') as erase:
             body = {}
-            _, reusable = state.prepare(body, 'session')
+            _, reusable = state.prepare(body, 'session', force_restore=True)
         self.assertEqual(reusable, 0)
         self.assertFalse(body['cache_prompt'])
         self.assertFalse(state.calibration['enabled'])
         erase.assert_called_once()
+
+
+class ExactReplayTests(unittest.TestCase):
+    def fixture(self):
+        state = ServiceState(Mock(), 'local-test', {'enabled': True, 'cases': [{'prompt_tokens': 7000}]}, {}, {})
+        state.owner, state.tokens, state.dirty = 'session-one', list(range(2500)), True
+        return state
+
+    def test_exact_replay_skips_probe_but_owner_changes_and_invalid_counts_do_not_bypass_guards(self):
+        state = self.fixture()
+        tokens = state.tokens.copy()
+        with patch('alio.service.prompt_tokens', return_value=tokens), \
+                patch('alio.service.restore_prompt') as restore, patch('alio.service.erase_slot') as erase:
+            actual, prefix = state.prepare({}, 'session-one')
+            self.assertEqual(prefix, len(tokens))
+            restore.assert_not_called()
+            self.assertEqual(state.exact_replay_attempts, 1)
+            state.finish('session-one', actual, prefix, {'cache_n': len(tokens)})
+            actual, prefix = state.prepare({}, 'session-two')
+            self.assertEqual(prefix, 0)
+            erase.assert_called_once()
+            self.assertEqual(state.exact_replay_attempts, 1)
+            state.finish('session-two', actual, 0, {'cache_n': 0})
+            actual, prefix = state.prepare({}, 'session-two')
+            state.finish('session-two', actual, prefix, {'cache_n': prefix + 1})
+            self.assertFalse(state.calibration['enabled'])
+
+    def test_full_validation_forces_existing_path_and_changed_prompts_always_restore(self):
+        for changed in (False, True):
+            state = self.fixture()
+            tokens = state.tokens + ([8000] if changed else [])
+            previous = state.tokens.copy()
+            with patch('alio.service.prompt_tokens', return_value=tokens), \
+                    patch('alio.service.restore_prompt', return_value=previous) as restore:
+                _, prefix = state.prepare({}, 'session-one', force_restore=not changed)
+            self.assertEqual(prefix, len(previous))
+            restore.assert_called_once_with(state.native, previous)
+            self.assertEqual(state.prefix_restore_attempts, 1)
+            self.assertEqual(state.exact_replay_attempts, 0)
+
+    def test_same_length_but_different_tokens_still_require_normalization(self):
+        state = self.fixture()
+        previous = state.tokens.copy()
+        tokens = previous[:-1] + [9000]
+        with patch('alio.service.prompt_tokens', return_value=tokens), \
+                patch('alio.service.restore_prompt', return_value=previous) as restore:
+            _, prefix = state.prepare({}, 'session-one')
+        self.assertEqual(prefix, len(previous) - 1)
+        restore.assert_called_once_with(state.native, previous)
+        self.assertEqual(state.exact_replay_attempts, 0)

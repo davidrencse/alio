@@ -40,7 +40,10 @@ class TerminalClient:
 
     def complete(self, messages: list[dict[str, Any]], *, max_tokens: int = 512,
                  thinking: bool = True, on_text: Callable[[str], None] | None = None,
-                 on_reasoning: Callable[[str], None] | None = None) -> Completion:
+                 on_reasoning: Callable[[str], None] | None = None,
+                 prefix_validation: str = "auto") -> Completion:
+        if prefix_validation not in ("auto", "full"):
+            raise ValueError("Prefix validation mode must be auto or full")
         if type(max_tokens) is not int or not 1 <= max_tokens <= GENERATION_LIMIT:
             raise ValueError("Generation limit must be between 1 and 8192")
         body = json.dumps({"model": MODEL_ID, "messages": messages, "stream": True,
@@ -61,7 +64,7 @@ class TerminalClient:
                 "127.0.0.1", self.port, timeout=self.timeout)))
             connection.request("POST", "/v1/chat/completions", body, {
                 "Authorization": "Bearer " + self.key, "Content-Type": "application/json",
-                "x-session-id": self.session})
+                "x-session-id": self.session, "x-alio-prefix-validation": prefix_validation})
             response = resources.enter_context(contextlib.closing(connection.getresponse()))
             if response.status != 200:
                 raise ValueError(f"Local endpoint returned HTTP {response.status}")

@@ -210,3 +210,15 @@ Run the longer scoped checks while the local service is idle::
 
     alio verify --long-prefix --output evidence/long-prefix-coding.json
     python3 -B tests/verify_opencode.py --require-cache-reuse
+
+Exact repeated inputs
+----------------------
+
+Two additional comparisons of the same approximately 10K-token coding fixture
+measured about 0.55 seconds with native normalization and 0.49 seconds when
+identical same-owner input tokens skip the redundant probe: about 11 percent
+lower total endpoint latency. Each run used eight alternating measurement pairs
+and one excluded warm-up pair, with identical correct outputs. Changed tool turns
+retain normalization and passed the OpenCode read/edit reuse check. This is an
+additional exact-repeat latency gain, not a raw decode-throughput improvement.
+See evidence/exact-replay.json and evidence/exact-replay-repeat.json.

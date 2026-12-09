@@ -145,6 +145,17 @@
       ],
       "pass": "One excluded warm-up and three matched fresh/replay pairs have identical AST-correct outputs and at least 15 percent lower total median endpoint latency. Growing conversations, cross-session isolation and cancellation/recovery pass. Actual OpenCode read/edit is correct with cache hits and nonzero validated cached-token counts. Native guard stays healthy.",
       "scope": "Pinned runtime/GGUF, 32K allocation, ~10K coding fixture and one disposable agent task."
+    },
+    {
+      "id": "V6-PERF-04",
+      "command": "python3 -B -m alio replay-check --output evidence/exact-replay.json",
+      "pass": "One excluded warm-up pair and eight alternating measured full/auto pairs retain identical correct coding outputs and exact cache accounting, with at least five percent lower median total endpoint latency. Probe/shortcut counters agree with the requested paths, no interference is observed, and native guards stay healthy.",
+      "evidence": [
+        "evidence/exact-replay.json",
+        "evidence/exact-replay-repeat.json",
+        "evidence/opencode-coding.json"
+      ],
+      "scope": "Exact repeated synthetic coding prompt; changed conversations keep the existing normalization path."
     }
   ],
   "methodology": {

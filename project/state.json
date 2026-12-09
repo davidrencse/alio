@@ -17,7 +17,8 @@
     "adaptive": "PYTHONDONTWRITEBYTECODE=1 python3 -m alio adaptive-experiment --model hf.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF/Q4_K_M --output evidence/m3-adaptive.json",
     "speculation": "PYTHONDONTWRITEBYTECODE=1 python3 -m alio speculation-experiment --model hf.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF/Q4_K_M --output evidence/m4-speculation.json",
     "speculation_repeat": "PYTHONDONTWRITEBYTECODE=1 python3 -m alio speculation-experiment --model hf.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF/Q4_K_M --output evidence/m4-speculation-repeat.json",
-    "microbatch": "PYTHONDONTWRITEBYTECODE=1 python3 -m alio microbatch-experiment --model hf.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF/Q4_K_M --output evidence/m4-microbatch.json"
+    "microbatch": "PYTHONDONTWRITEBYTECODE=1 python3 -m alio microbatch-experiment --model hf.co/mradermacher/Huihui-Qwen3.5-9B-abliterated-GGUF/Q4_K_M --output evidence/m4-microbatch.json",
+    "exact_replay": "python3 -B -m alio replay-check --output evidence/exact-replay.json"
   },
   "observed_limits": [
     {
@@ -237,6 +238,17 @@
         "evidence/live-optimization.json"
       ],
       "scope": "Measured ~10K synthetic coding replay plus actual disposable OpenCode read/edit with native reuse required. No universal speedup or faster decode claim."
+    },
+    "V6-PERF-04": {
+      "status": "passed_scoped",
+      "evidence": [
+        "evidence/exact-replay.json",
+        "evidence/exact-replay-repeat.json",
+        "evidence/opencode-coding.json"
+      ],
+      "tests": 78,
+      "failures": 0,
+      "scope": "Two eight-pair exact-repeat comparisons against full normalization; changing-tool-turn regression check. No general decode or agent-wide speedup claim."
     }
   },
   "last_accepted_milestone": "M3",
@@ -281,7 +293,7 @@
       "evidence": "evidence/m4-microbatch.json"
     }
   },
-  "completed_increment": "Extended verified prefix reuse to ~14K, fixed expired tokenizer connections, and validated native prompt normalization for real streaming tool turns",
+  "completed_increment": "Validated exact-input replay shortcut in two alternating A/B comparisons; changing OpenCode tool turns retain native normalization and passed read/edit reuse verification",
   "local_opencode_integration": {
     "status": "verified_scoped",
     "default_model": "alio/qwen3.5-9b-abliterated",
@@ -325,7 +337,7 @@
         "rejected_cases": []
       },
       "long_prompt_policy": "Fresh prefill when either previous or current prompt exceeds the maximum validated calibration case. Same trusted owner and at least 2048 exact matching tokens are required.",
-      "generated_continuation_policy": "Normalize previous native prompt through a bounded one-token native completion, validate its known sequence, then retain the strict exact-prefix cache-counter guard."
+      "generated_continuation_policy": "Changed input tokens normalize previous native prompt through a bounded one-token native completion; exact same-owner input tokens skip that probe. Both retain strict exact-prefix cache-counter guards and calibrated bounds."
     },
     "other_models": "Ollama entries remain selectable through their own backend and are not claimed to use ALIO optimizations.",
     "input_limit": 24576,

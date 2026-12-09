@@ -48,3 +48,13 @@ prompt normalization for streaming tool turns and retained strict exact-prefix
 accounting. Added matched long-prefix coding measurements and a real OpenCode
 read/edit check requiring actual reuse. The optimization preserves f16 cache,
 target-model sampling and the existing 32K allocation.
+
+Exact-input replay latency
+---------------------------
+
+Skip redundant native normalization only for identical same-owner input tokens
+within calibrated limits. Retain normalization for changed prompts and strict
+cache-counter guards for both paths. Added attempt counters, sampled process RSS
+and a reproducible full/auto comparison command. Two independent eight-pair runs
+passed correctness and the five-percent latency gate; OpenCode read/edit cache
+reuse passed again. Growing-conversation and raw decode speedups are not claimed.

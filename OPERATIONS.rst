@@ -90,7 +90,7 @@ Validated streaming prefix normalization
 ----------------------------------------
 
 The pinned native chat stream does not expose every generated token ID. Before
-reusing a streaming slot, ALIO therefore establishes a known prefix through a
+reusing a streaming slot for changed input tokens, ALIO establishes a known prefix through a
 single-token native completion of the previous prompt. It validates returned
 token IDs, cache/processed counts and non-truncation, then checks the next actual
 request against the known exact sequence. Failure disables reuse and clears the
@@ -100,3 +100,20 @@ new model copy is involved. All reported endpoint latency includes this step.
 Startup calibration grows through about 2.6K, 7K and 14K prompt tokens. If a larger
 case fails, only earlier successful cases remain eligible. A checkpoint-allocation
 violation still disables reuse entirely. Larger prompts use fresh prefill.
+
+For identical input token sequences from the same trusted owner, ALIO skips this
+normalization probe within the calibrated bounds. Cache-counter validation and
+owner isolation still apply. The status counters exact_replay_attempts and
+prefix_restore_attempts identify the attempted paths; they count attempts rather
+than successful cache hits. The diagnostic request header
+x-alio-prefix-validation: full forces normalization for a matched baseline;
+auto is the default. Other values and duplicate headers are rejected.
+
+Run a bounded exact-repeat comparison while the service is idle::
+
+    python3 -B -m alio replay-check --output evidence/exact-replay.json
+
+This check primes one synthetic prompt, excludes one warm-up pair and alternates
+eight full/auto measurement pairs. It rejects output differences, accounting
+failures, interference and latency gains below five percent. Reported sampled
+native RSS is a process measurement, not total unified-memory peak.

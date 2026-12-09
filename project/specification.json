@@ -117,6 +117,12 @@
       "milestone": "M4",
       "criterion": "Extend prefix reuse only after exact-token correctness and net-latency gates pass within the existing resource envelope. Validate known native state before streaming tool-turn reuse, retain strict cache counter bounds, and fall back to fresh inference on normalization failure.",
       "verification": "V6-PERF-03"
+    },
+    {
+      "id": "ALIO-607",
+      "milestone": "M4",
+      "criterion": "For a trusted session with exactly identical current and previous token sequences within the validated envelope, avoid redundant native normalization while retaining cache counter and owner checks. Keep full normalization selectable for a matched diagnostic baseline. Retain only after identical correct outputs and at least five percent lower total median latency in eight alternating measured pairs.",
+      "verification": "V6-PERF-04"
     }
   ],
   "research_backlog": [
