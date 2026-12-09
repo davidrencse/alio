@@ -123,6 +123,11 @@
       "milestone": "M4",
       "criterion": "For a trusted session with exactly identical current and previous token sequences within the validated envelope, avoid redundant native normalization while retaining cache counter and owner checks. Keep full normalization selectable for a matched diagnostic baseline. Retain only after identical correct outputs and at least five percent lower total median latency in eight alternating measured pairs.",
       "verification": "V6-PERF-04"
+    },
+    {
+      "id": "ALIO-608",
+      "milestone": "M6",
+      "requirement": "Reuse native input token IDs only after successful completion for an identical complete request digest from the same owner, within calibrated bounds. Keep at most one SHA-256 digest; changed requests, failed requests and forced full validation must tokenize natively. Retain only if matched exact-repeat tests preserve outputs and reduce median first-text latency by at least five percent without increasing total latency."
     }
   ],
   "research_backlog": [

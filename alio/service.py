@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import contextlib
 import hmac
+import hashlib
 import http.client
 import json
 import math
@@ -195,14 +196,27 @@ class ServiceState:
         self.last_request: dict[str, Any] | None = None
         self.exact_replay_attempts = 0
         self.prefix_restore_attempts = 0
+        self.tokenization_replays = 0
+        self.request_digest: bytes | None = None
+        self.pending_digest: bytes | None = None
 
     def prepare(self, body: dict[str, Any], owner: str | None, *, force_restore: bool = False) -> tuple[list[int], int]:
         if self.dirty and (owner is None or owner != self.owner or not self.tokens):
             erase_slot(self.native)
             self.dirty = False
-        tokens = prompt_tokens(self.native, body) if owner and self.calibration["enabled"] else []
-        common = shared_prefix(self.tokens, tokens) if owner and owner == self.owner else 0
+        digest = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":"),
+                                          ensure_ascii=True).encode()).digest() if owner else None
         validated_max = max((case["prompt_tokens"] for case in self.calibration.get("cases", [])), default=0)
+        token_replay = (not force_restore and owner is not None and owner == self.owner
+                        and digest == self.request_digest and self.calibration["enabled"]
+                        and MIN_PREFIX <= len(self.tokens) <= validated_max)
+        self.pending_digest = digest
+        if token_replay:
+            tokens = self.tokens.copy()
+            self.tokenization_replays += 1
+        else:
+            tokens = prompt_tokens(self.native, body) if owner and self.calibration["enabled"] else []
+        common = shared_prefix(self.tokens, tokens) if owner and owner == self.owner else 0
         reusable = common if MIN_PREFIX <= common and max(len(tokens), len(self.tokens)) <= validated_max else 0
         if reusable and not force_restore and tokens == self.tokens:
             self.exact_replay_attempts += 1
@@ -218,6 +232,7 @@ class ServiceState:
                 reusable = 0
         self.owner = None
         self.tokens = []
+        self.request_digest = None
         self.dirty = True
         body["cache_prompt"] = reusable > 0
         return tokens, reusable
@@ -229,6 +244,7 @@ class ServiceState:
         if valid:
             self.owner = owner
             self.tokens = tokens
+            self.request_digest = self.pending_digest
         elif reusable:
             self.calibration = {**self.calibration, "enabled": False, "reason": "invalid_native_cache_counter",
                                 "counter_mismatch": {"proven_prefix_tokens": reusable,
@@ -249,6 +265,7 @@ class ServiceState:
             "cache_requests": self.cache_requests, "cached_tokens": self.cached_tokens,
             "guard_error": self.monitor.get("error"),
             "active_request": self.active_request, "last_request": self.last_request,
+            "tokenization_replays": self.tokenization_replays,
             "exact_replay_attempts": self.exact_replay_attempts,
             "prefix_restore_attempts": self.prefix_restore_attempts,
             "monitor_samples": self.monitor.get("samples", 0),

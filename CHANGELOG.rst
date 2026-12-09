@@ -58,3 +58,13 @@ cache-counter guards for both paths. Added attempt counters, sampled process RSS
 and a reproducible full/auto comparison command. Two independent eight-pair runs
 passed correctness and the five-percent latency gate; OpenCode read/edit cache
 reuse passed again. Growing-conversation and raw decode speedups are not claimed.
+
+Bounded input-token reuse
+--------------------------
+
+Reuse already known input token IDs for an identical complete request from the
+same owner after successful native completion. Retain one SHA-256 digest and
+existing token IDs; changed fields, owners and failed requests cannot reuse it.
+Full diagnostic validation still invokes native rendering and tokenization. The
+scoped sequential comparison reduced median first-text latency by 5.8 percent
+and total latency by 1.3 percent; OpenCode read/edit cache reuse passed again.

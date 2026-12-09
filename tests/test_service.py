@@ -272,3 +272,49 @@ class ExactReplayTests(unittest.TestCase):
         self.assertEqual(prefix, len(previous) - 1)
         restore.assert_called_once_with(state.native, previous)
         self.assertEqual(state.exact_replay_attempts, 0)
+
+
+class TokenizationReplayTests(unittest.TestCase):
+    def test_successful_identical_request_skips_tokenizer_but_full_validation_does_not(self):
+        state = ServiceState(Mock(), 'key', {'enabled': True, 'cases': [{'prompt_tokens': 7000}]}, {}, {})
+        tokens = list(range(2500))
+        with patch('alio.service.prompt_tokens', return_value=tokens) as tokenize, \
+                patch('alio.service.restore_prompt', return_value=tokens), patch('alio.service.erase_slot'):
+            actual, prefix = state.prepare({'messages': ['same']}, 'owner')
+            state.finish('owner', actual, prefix, {'cache_n': 0})
+            actual, prefix = state.prepare({'messages': ['same']}, 'owner')
+            self.assertEqual(tokenize.call_count, 1)
+            self.assertEqual(actual, tokens)
+            self.assertIsNot(actual, tokens)
+            state.finish('owner', actual, prefix, {'cache_n': prefix})
+            state.prepare({'messages': ['same']}, 'owner', force_restore=True)
+            self.assertEqual(tokenize.call_count, 2)
+            self.assertEqual(state.tokenization_replays, 1)
+
+    def test_changed_fields_owner_failure_and_disabled_calibration_do_not_reuse_tokens(self):
+        for change in ('messages', 'tools', 'chat_template_kwargs', 'temperature', 'owner', 'failure', 'disabled'):
+            state = ServiceState(Mock(), 'key', {'enabled': True, 'cases': [{'prompt_tokens': 7000}]}, {}, {})
+            tokens = list(range(2500))
+            body = {'messages': ['same']}
+            with patch('alio.service.prompt_tokens', return_value=tokens) as tokenize, \
+                    patch('alio.service.restore_prompt', return_value=tokens), patch('alio.service.erase_slot'):
+                actual, prefix = state.prepare(dict(body), 'owner')
+                if change != 'failure':
+                    state.finish('owner', actual, prefix, {'cache_n': 0})
+                if change == 'disabled':
+                    state.calibration['enabled'] = False
+                elif change not in ('owner', 'failure'):
+                    body[change] = 'different'
+                state.prepare(body, 'another' if change == 'owner' else 'owner')
+                self.assertEqual(state.tokenization_replays, 0, change)
+                self.assertEqual(tokenize.call_count, 1 if change == 'disabled' else 2, change)
+
+    def test_invalid_native_counter_does_not_promote_request_digest(self):
+        state = ServiceState(Mock(), 'key', {'enabled': True, 'cases': [{'prompt_tokens': 7000}]}, {}, {})
+        tokens = list(range(2500))
+        with patch('alio.service.prompt_tokens', return_value=tokens), patch('alio.service.erase_slot'):
+            actual, prefix = state.prepare({'messages': ['same']}, 'owner')
+            state.finish('owner', actual, prefix, {'cache_n': 1})
+            self.assertIsNone(state.request_digest)
+            state.prepare({'messages': ['same']}, 'owner')
+        self.assertEqual(state.tokenization_replays, 0)

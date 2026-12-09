@@ -117,3 +117,24 @@ This check primes one synthetic prompt, excludes one warm-up pair and alternates
 eight full/auto measurement pairs. It rejects output differences, accounting
 failures, interference and latency gains below five percent. Reported sampled
 native RSS is a process measurement, not total unified-memory peak.
+
+Exact-request tokenization reuse
+--------------------------------
+
+Within the calibrated range, identical complete request digests from the same
+owner can reuse the input token IDs from the last successfully accounted request.
+This avoids redundant template/tokenizer calls. The service retains one SHA-256
+digest in memory, clears its eligibility during execution and does not persist
+request text. Changed request fields, owner changes and interrupted inference
+require native tokenization. Full prefix validation also forces tokenization.
+The tokenization_replays status counter counts this path.
+
+This behavior is scoped to the pinned GGUF, template and runtime. The inspected
+template contains no time functions; templates or runtimes with dynamic rendering
+require separate validation. The before/after eight-repeat fixture measured
+66.4 to 62.6 ms first-text latency and 490.5 to 484.2 ms total latency. The runs
+were sequential across a service restart, so this small gain is not evidence of
+statistical significance or general task improvement. Reproduce with an idle
+service by recording replay-check reports before and after the code change, then::
+
+    python3 -B tests/verify_tokenization.py --before evidence/tokenization-before.json --after evidence/tokenization-after.json --output evidence/tokenization-comparison.json

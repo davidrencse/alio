@@ -156,6 +156,19 @@
         "evidence/opencode-coding.json"
       ],
       "scope": "Exact repeated synthetic coding prompt; changed conversations keep the existing normalization path."
+    },
+    {
+      "id": "V6-PERF-05",
+      "command": "python3 -B tests/verify_tokenization.py --before evidence/tokenization-before.json --after evidence/tokenization-after.json --output evidence/tokenization-comparison.json",
+      "pass": "Eight exact-repeat measurements before and after preserve correct identical outputs and show at least five percent lower median first-text latency without increasing median total latency. Same-owner and full-request digest guards, failed completion, changed-field and forced-validation tests pass. Actual OpenCode read/edit and cache reuse pass.",
+      "evidence": [
+        "evidence/tokenization-before.json",
+        "evidence/tokenization-after.json",
+        "evidence/tokenization-comparison.json",
+        "evidence/tokenization-template.json",
+        "evidence/opencode-coding.json"
+      ],
+      "scope": "Pinned GGUF and runtime only. Sequential before/after comparison across a restart; not randomized across binaries."
     }
   ],
   "methodology": {

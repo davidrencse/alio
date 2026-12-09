@@ -72,6 +72,7 @@ def execute(key_file: Path, port: int) -> dict[str, Any]:
             'rows': rows, 'median_full_validation_seconds': baseline, 'median_exact_replay_seconds': candidate,
             'request_latency_reduction_fraction': gain, 'all_outputs_correct_and_identical': correct,
             'exact_replay_attempts': fast_delta, 'prefix_restore_attempts': restore_delta,
+            'tokenization_replays': after.get('tokenization_replays', 0) - before.get('tokenization_replays', 0),
             'completed_request_delta': observed, 'expected_requests': requests, 'failure_type': failure,
             'guard_error': after.get('guard_error'),
             'sampled_peak_native_rss_bytes': after.get('sampled_peak_native_rss_bytes'),

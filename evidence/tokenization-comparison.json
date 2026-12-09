@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "status": "passed",
+  "comparable": true,
+  "before_medians": {
+    "first_text_seconds": 0.06640833349956665,
+    "elapsed_seconds": 0.49048416649748106
+  },
+  "after_medians": {
+    "first_text_seconds": 0.062585499996203,
+    "elapsed_seconds": 0.4841992290021153
+  },
+  "first_text_latency_reduction_fraction": 0.0575655689867387,
+  "total_latency_reduction_fraction": 0.01281374185887818,
+  "tokenization_replays": 9,
+  "limitations": [
+    "Sequential before/after runs across a service restart, not randomized across binaries.",
+    "One exact-repeat coding fixture with eight measured repetitions in each run.",
+    "No claim of decode-throughput or changed-conversation improvement."
+  ],
+  "evidence": [
+    "evidence/tokenization-before.json",
+    "evidence/tokenization-after.json"
+  ]
+}

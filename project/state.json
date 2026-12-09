@@ -249,6 +249,17 @@
       "tests": 78,
       "failures": 0,
       "scope": "Two eight-pair exact-repeat comparisons against full normalization; changing-tool-turn regression check. No general decode or agent-wide speedup claim."
+    },
+    "V6-PERF-05": {
+      "status": "passed_scoped",
+      "evidence": [
+        "evidence/tokenization-comparison.json",
+        "evidence/tokenization-template.json",
+        "evidence/opencode-coding.json"
+      ],
+      "tests": 81,
+      "failures": 0,
+      "scope": "Single pinned-model exact-repeat coding fixture. Median first-text latency 66.4 to 62.6 ms; total 490.5 to 484.2 ms. Sequential before/after measurements."
     }
   },
   "last_accepted_milestone": "M3",
@@ -293,7 +304,7 @@
       "evidence": "evidence/m4-microbatch.json"
     }
   },
-  "completed_increment": "Validated exact-input replay shortcut in two alternating A/B comparisons; changing OpenCode tool turns retain native normalization and passed read/edit reuse verification",
+  "completed_increment": "Bounded same-owner exact-request tokenization replay; measured small first-text latency improvement and verified changing OpenCode tool turns",
   "local_opencode_integration": {
     "status": "verified_scoped",
     "default_model": "alio/qwen3.5-9b-abliterated",
@@ -337,7 +348,8 @@
         "rejected_cases": []
       },
       "long_prompt_policy": "Fresh prefill when either previous or current prompt exceeds the maximum validated calibration case. Same trusted owner and at least 2048 exact matching tokens are required.",
-      "generated_continuation_policy": "Changed input tokens normalize previous native prompt through a bounded one-token native completion; exact same-owner input tokens skip that probe. Both retain strict exact-prefix cache-counter guards and calibrated bounds."
+      "generated_continuation_policy": "Changed input tokens normalize previous native prompt through a bounded one-token native completion; exact same-owner input tokens skip that probe. Both retain strict exact-prefix cache-counter guards and calibrated bounds.",
+      "tokenization_policy": "Reuse existing token IDs only for the same owner and SHA-256 digest of the complete unchanged request after successful native accounting, inside calibrated bounds. One digest retained in memory; full validation forces native tokenization. Pinned GGUF/template/runtime only."
     },
     "other_models": "Ollama entries remain selectable through their own backend and are not claimed to use ALIO optimizations.",
     "input_limit": 24576,
