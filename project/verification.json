@@ -130,6 +130,21 @@
         "evidence/usability-routing.json"
       ],
       "scope": "No inference or multi-day stability claim."
+    },
+    {
+      "id": "V6-PERF-03",
+      "commands": [
+        "alio verify --long-prefix --output evidence/long-prefix-coding.json",
+        "python3 -B tests/verify_opencode.py --require-cache-reuse",
+        "python3 -B -m unittest discover -s tests -q"
+      ],
+      "evidence": [
+        "evidence/long-prefix-coding.json",
+        "evidence/opencode-coding.json",
+        "evidence/live-optimization.json"
+      ],
+      "pass": "One excluded warm-up and three matched fresh/replay pairs have identical AST-correct outputs and at least 15 percent lower total median endpoint latency. Growing conversations, cross-session isolation and cancellation/recovery pass. Actual OpenCode read/edit is correct with cache hits and nonzero validated cached-token counts. Native guard stays healthy.",
+      "scope": "Pinned runtime/GGUF, 32K allocation, ~10K coding fixture and one disposable agent task."
     }
   ],
   "methodology": {

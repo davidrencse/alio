@@ -95,12 +95,13 @@ persistence, shifted reuse, lossy active-context pruning and speculative decodin
 are disabled in the daily service.
 
 Prefix reuse begins at 2048 common tokens and stops at the maximum successful
-startup calibration prompt, currently about 7018 tokens. Larger prompts still
+startup calibration prompt, currently about 14014 tokens. Larger prompts still
 fit within the configured context when resource admission permits, but use fresh
-prefill. OpenCode tool definitions can exceed that optimized range. An attempted
-14K calibration encountered a native transport failure and was rejected.
+prefill. OpenCode tool definitions can exceed that optimized range. The previous 14K calibration transport failure was traced to an idle tokenizer
+connection. Fresh tokenizer transports and a bounded native prefix restore now
+pass the extended calibration and the actual streaming tool-turn check.
 
-The measured terminal fixture reduced median fresh/cached request latency from
+An earlier measured terminal fixture reduced median fresh/cached request latency from
 about 4.01 to 0.46 seconds. That is a repeated synthetic coding fixture with
 identical outputs, not a general decode-throughput improvement. Native prefill
 fell from about 3604 to 52 ms. Do not extrapolate this to every coding-agent task.
@@ -193,3 +194,19 @@ The publishing script audits identity, repository URL and clean state, then push
 main and the feature branches. It never force pushes and does not create GitHub
 PR artifacts. The connected source-control API cannot override this release's
 explicit commit author/date requirements, so it is not used as an upload fallback.
+
+Long-prefix verification
+-------------------------
+
+The extended synthetic fixture measured a 13.95-second median fresh request and
+a 0.55-second repeated request at about 10K prompt tokens. Measurements include
+tokenization, the native prefix restore and visible generation. Identical coding
+outputs, changed follow-up code, isolation and cancellation were verified. An
+actual disposable OpenCode read/edit task also reused 19036 cached tokens across
+two requests. These results do not imply a decode-throughput increase or a
+universal speedup. See evidence/live-optimization.json.
+
+Run the longer scoped checks while the local service is idle::
+
+    alio verify --long-prefix --output evidence/long-prefix-coding.json
+    python3 -B tests/verify_opencode.py --require-cache-reuse

@@ -202,3 +202,43 @@ class AdapterEvidenceTests(unittest.TestCase):
         for result in report["precision_comparison"].values():
             self.assertEqual(result["promotion_status"], "held_for_quality_validation")
             self.assertGreater(result["combined_cache_reduction_fraction"], 0)
+
+
+class TokenizerTransportTests(unittest.TestCase):
+    def test_tokenizer_operations_do_not_reuse_an_expired_idle_connection(self):
+        import contextlib
+        import http.client
+        import threading
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from unittest.mock import Mock
+        observed = []
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *arguments):
+                return
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                observed.append(self.path)
+                reply = {'tokens': [1, 2]} if self.path == '/tokenize' else {'content': 'fixture'}
+                data = json.dumps(reply).encode()
+                self.send_response(200)
+                self.send_header('Content-Length', str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+        server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        expired = Mock()
+        expired.host, expired.port = '127.0.0.1', server.server_port
+        expired.request.side_effect = http.client.RemoteDisconnected('expired keepalive')
+        session = LlamaSession(None, expired, 'test', None,
+                              ServerConfiguration(Path('/model'), 'MTL0', 32768, 2), 0)
+        try:
+            self.assertEqual(session.tokenize('fixture', add_special=False), [1, 2])
+            self.assertEqual(session.detokenize([1, 2]), 'fixture')
+            self.assertEqual(session.tokenize('fixture', add_special=False), [1, 2])
+            expired.request.assert_not_called()
+            self.assertEqual(observed, ['/tokenize', '/detokenize', '/tokenize'])
+        finally:
+            server.shutdown()
+            server.server_close()
+            worker.join(5)

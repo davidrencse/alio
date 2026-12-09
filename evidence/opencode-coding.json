@@ -18,6 +18,12 @@
   "edited_file_correct": true,
   "retry_count": 0,
   "error_count": 0,
+  "elapsed_seconds": 26.502687999993213,
+  "cache_hit_requests": 2,
+  "cached_tokens": 19036,
+  "reuse_required": true,
+  "reuse_verified": true,
+  "guard_error": null,
   "scope": "One disposable-file read and edit task with no thinking; AST verification without executing generated code.",
   "limitations": [
     "Does not establish general coding quality or long-running stability.",

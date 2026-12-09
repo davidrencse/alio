@@ -289,7 +289,7 @@ class LlamaSession:
         return ready_seconds, backend_observations(log, self.configuration.context_tokens)
 
     def tokenize(self, content: str, *, add_special: bool) -> list[int]:
-        result = read_json(self._connection, self._key, "/tokenize", {
+        result = self.native_json("/tokenize", {
             "content": content, "add_special": add_special, "parse_special": False})
         tokens = result.get("tokens")
         if not valid_tokens(tokens):
@@ -311,7 +311,7 @@ class LlamaSession:
     def detokenize(self, tokens: list[int]) -> str:
         if not valid_tokens(tokens):
             raise ValueError("Token IDs must be nonnegative integers")
-        result = read_json(self._connection, self._key, "/detokenize", {"tokens": tokens})
+        result = self.native_json("/detokenize", {"tokens": tokens})
         content = result.get("content")
         if not isinstance(content, str):
             raise ValueError("Detokenizer returned invalid content")

@@ -51,6 +51,7 @@ def main() -> int:
     client_verification.add_argument("--key-file", type=Path,
                                      default=Path.home() / ".local/state/alio/opencode.key")
     client_verification.add_argument("--output", type=Path)
+    client_verification.add_argument("--long-prefix", action="store_true")
     discover = commands.add_parser("discover")
     local_service = commands.add_parser("serve")
     local_service.add_argument("--model", required=True)
@@ -77,7 +78,7 @@ def main() -> int:
     arguments = parser.parse_args()
     try:
         if arguments.command == "client-check":
-            report = client_check.execute(arguments.key_file, arguments.port)
+            report = client_check.execute(arguments.key_file, arguments.port, arguments.long_prefix)
             output(report, arguments.output)
             return int(report["status"] != "passed")
         if arguments.command == "chat":

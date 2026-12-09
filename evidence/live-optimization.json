@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "status": "passed_scoped",
+  "prefix_calibration": {
+    "enabled": true,
+    "cases": [
+      {
+        "prompt_tokens": 2618,
+        "cached_tokens": 2614,
+        "cold_prefill_ms": 3481.063,
+        "cached_prefill_ms": 51.483,
+        "passed": true
+      },
+      {
+        "prompt_tokens": 7018,
+        "cached_tokens": 7014,
+        "cold_prefill_ms": 9370.16,
+        "cached_prefill_ms": 54.283,
+        "passed": true
+      },
+      {
+        "prompt_tokens": 14014,
+        "cached_tokens": 14010,
+        "cold_prefill_ms": 19606.769,
+        "cached_prefill_ms": 59.383,
+        "passed": true
+      }
+    ],
+    "rejected_cases": []
+  },
+  "startup": {
+    "model_sha256": "ea1858ef4dc4b648b8dbb44612962a0333e945060dd0545ac0f28d7c4416e4b3",
+    "llama_cpp": "version: 1.1.1 (build 12977, commit 1579b0254)\nbuilt with AppleClang 21.0.0.21000401 for Darwin arm64",
+    "admission": {
+      "device_id": "MTL0",
+      "ceiling_bytes": 11637571584,
+      "estimated_total_bytes": 9062180224,
+      "os_reserve_bytes": 3221225472,
+      "wired_and_compressed_bytes": 2321072128,
+      "metal_headroom_bytes": 1073741824
+    },
+    "started_at_utc": "2026-12-09T03:43:26.871746+00:00",
+    "pid": 36320
+  },
+  "memory_pressure": {
+    "darwin_pressure_level": 1,
+    "swapouts_pages": 0,
+    "swapins_pages": 0,
+    "vm_page_bytes": 16384,
+    "wired_pages": 88097,
+    "compressor_pages": 53523
+  },
+  "thermal": {
+    "source": "pmset -g therm",
+    "thermal_warning_level": null,
+    "cpu_speed_limit_percent": null,
+    "no_thermal_warning_recorded": true
+  },
+  "guard_error": null,
+  "coding_report": "evidence/long-prefix-coding.json",
+  "opencode_report": "evidence/opencode-coding.json",
+  "sampling_unchanged": true,
+  "attention_cache_precision": "f16",
+  "speculation_enabled": false,
+  "latency_accounting": "Endpoint elapsed includes native prompt normalization and final inference. Native per-request timings describe final visible inference only.",
+  "limitations": [
+    "Synthetic repeated code and one disposable OpenCode read/edit task do not certify general coding quality or throughput gains.",
+    "Peak total unified memory and numeric thermal state are unavailable. No new decode-throughput improvement is claimed."
+  ],
+  "completed_at_utc": "2026-12-09T03:50:13.971913+00:00",
+  "unit_tests": 75,
+  "native_restore_protocol": {
+    "endpoint": "/completion",
+    "generated_tokens": 1,
+    "purpose": "Reestablish a known prompt prefix before reusing a streaming chat slot. Returned token IDs and native timing counts must match the bounded request.",
+    "latency_included_in_endpoint_measurements": true
+  },
+  "memory_precision_unchanged": true,
+  "live_reuse_enabled": true,
+  "opencode_cached_tokens": 19036,
+  "opencode_cache_hit_requests": 2,
+  "source_sha256": {
+    "alio/service.py": "28417c2b445b33c8976280233f06426e65153fd4d58d5df3c3d75d889ce008e2",
+    "alio/llama_cpp.py": "95bb4f19d037c67813aadd6bf04d794dafff0ae7485da5964d97cc767196397d",
+    "alio/client_check.py": "20b1f38b265954d9f29a9f5ecf47bb7dcb3f88ac624a06700712dca6ba8cd184",
+    "tests/verify_opencode.py": "6f4ab9daaee9f656f863d798191e59c865e1cc2e31449c921383ab7bbf700697"
+  }
+}

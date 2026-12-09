@@ -31,7 +31,8 @@ class LocalServiceTests(unittest.TestCase):
         native = Mock()
         state = ServiceState(native, "local-test", {"enabled": True, "cases": [{"prompt_tokens": 7000}]}, {}, {})
         tokens = list(range(2500))
-        with patch("alio.service.prompt_tokens", return_value=tokens), patch("alio.service.erase_slot") as erase:
+        with patch("alio.service.prompt_tokens", return_value=tokens), patch("alio.service.erase_slot") as erase, \
+                patch("alio.service.restore_prompt", side_effect=lambda native, previous: previous):
             body = {}
             actual, prefix = state.prepare(body, "ses_one")
             self.assertEqual(prefix, 0)
@@ -138,3 +139,86 @@ class StreamDeadlineTests(unittest.TestCase):
         with patch('alio.service.time.monotonic', return_value=1):
             with self.assertRaisesRegex(ValueError, 'before completion'):
                 handler.relay(io.BytesIO(b'data: {"choices":[]}\n\n'))
+
+
+class CalibrationFallbackTests(unittest.TestCase):
+    def test_larger_failure_retains_only_previous_validated_cases(self):
+        from alio.service import warmup_calibration
+        passed = {'prompt_tokens': 2600, 'passed': True}
+        with patch('alio.service.calibration_case', side_effect=[passed, OSError('idle disconnect')]), \
+                patch('alio.service.erase_slot') as erase:
+            result = warmup_calibration(Mock())
+        self.assertTrue(result['enabled'])
+        self.assertEqual(result['cases'], [passed])
+        self.assertEqual(result['rejected_cases'][0]['target_tokens'], 7000)
+        erase.assert_called_once()
+
+    def test_failed_correctness_case_is_never_used_to_expand_reuse(self):
+        from alio.service import warmup_calibration
+        with patch('alio.service.calibration_case', return_value={'prompt_tokens': 2600, 'passed': False}):
+            result = warmup_calibration(Mock())
+        self.assertFalse(result['enabled'])
+        self.assertEqual(result['cases'], [])
+
+
+class GeneratedPrefixEvidenceTests(unittest.TestCase):
+    def test_native_restore_establishes_exact_prefix_without_relaxing_counter_guard(self):
+        state = ServiceState(Mock(), 'local-test', {'enabled': True, 'cases': [{'prompt_tokens': 14000}]}, {}, {})
+        previous = list(range(2500))
+        state.finish('session', previous, 0, {'cache_n': 0})
+        current = previous + [9000, 9001, 8000]
+        with patch('alio.service.prompt_tokens', return_value=current), \
+                patch('alio.service.restore_prompt', return_value=previous + [9000]):
+            tokens, reusable = state.prepare({}, 'session')
+        self.assertEqual(reusable, len(previous) + 1)
+        state.finish('session', tokens, reusable, {'cache_n': reusable})
+        self.assertTrue(state.calibration['enabled'])
+        self.assertEqual(state.cached_tokens, reusable)
+        state.finish('session', tokens, reusable, {'cache_n': reusable + 1})
+        self.assertFalse(state.calibration['enabled'])
+
+    def test_native_restore_requires_consistent_prompt_accounting_and_one_known_token(self):
+        from alio.service import restore_prompt
+        native = Mock()
+        reply = {'tokens': [4], 'truncated': False,
+                 'timings': {'cache_n': 1, 'prompt_n': 2, 'predicted_n': 1}}
+        native.native_json.return_value = reply
+        self.assertEqual(restore_prompt(native, [1, 2, 3]), [1, 2, 3, 4])
+        for change in ({'truncated': True}, {'tokens': [4, 5]},
+                       {'timings': {'cache_n': 4, 'prompt_n': 0, 'predicted_n': 1}}):
+            native.native_json.return_value = {**reply, **change}
+            with self.assertRaises(ValueError):
+                restore_prompt(native, [1, 2, 3])
+
+    def test_private_token_evidence_never_reaches_public_stream(self):
+        import io
+        state = ServiceState(Mock(), 'local-test', {'enabled': False}, {}, {})
+        state.active_request = {'started_at': 0}
+        handler_type = request_handler(state)
+        handler = handler_type.__new__(handler_type)
+        handler.wfile = io.BytesIO()
+        event = {'choices': [{'delta': {'content': 'READY'}, 'finish_reason': 'stop'}],
+                 '__verbose': {'tokens': [4, 5], 'prompt': 'private'},
+                 'timings': {'cache_n': 0, 'predicted_n': 2}}
+        stream = io.BytesIO(b'data: ' + json.dumps(event).encode() + b'\n\ndata: [DONE]\n\n')
+        with patch('alio.service.time.monotonic', return_value=1):
+            timings = handler.relay(stream)
+        public = handler.wfile.getvalue()
+        self.assertNotIn(b'__verbose', public)
+        self.assertNotIn(b'private', public)
+        self.assertIn(b'READY', public)
+        self.assertIn(b'[DONE]', public)
+        self.assertNotIn('_generated_tokens', timings)
+
+    def test_restore_failure_bypasses_reuse_and_erases_unproven_state(self):
+        state = ServiceState(Mock(), 'local-test', {'enabled': True, 'cases': [{'prompt_tokens': 14000}]}, {}, {})
+        state.owner, state.tokens, state.dirty = 'session', list(range(2500)), True
+        with patch('alio.service.prompt_tokens', return_value=state.tokens), \
+                patch('alio.service.restore_prompt', side_effect=ValueError('invalid probe')), \
+                patch('alio.service.erase_slot') as erase:
+            body = {}
+            _, reusable = state.prepare(body, 'session')
+        self.assertEqual(reusable, 0)
+        self.assertFalse(body['cache_prompt'])
+        self.assertFalse(state.calibration['enabled'])
+        erase.assert_called_once()

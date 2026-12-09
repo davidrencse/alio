@@ -38,3 +38,13 @@ capability fallback. Added deterministic private-server routing, session-ID
 validation, batch configuration prevalidation and rollback, and installer preflight
 with atomic executable/configuration writes. Executable evidence is recorded in
 evidence/usability-hardening.json and evidence/usability-routing.json.
+
+Extended measured prefix reuse
+-------------------------------
+
+Fixed tokenizer transport reuse after idle native connections. Extended startup
+calibration to about 14K tokens with conservative fallback. Added bounded native
+prompt normalization for streaming tool turns and retained strict exact-prefix
+accounting. Added matched long-prefix coding measurements and a real OpenCode
+read/edit check requiring actual reuse. The optimization preserves f16 cache,
+target-model sampling and the existing 32K allocation.

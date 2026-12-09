@@ -114,6 +114,16 @@
         "C-LLAMA-ADAPTER"
       ],
       "contract": "Stream authenticated requests to the loopback ALIO service with a random per-process session identity. Keep conversation content in memory, preserve reasoning for follow-up turns, bound request and response bytes and generation time, close transport on cancellation, reject empty answers, and emit content-free timings to stderr."
+    },
+    {
+      "id": "C-PREFIX-NORMALIZATION",
+      "entry": "alio/service.py",
+      "plane": "control",
+      "depends_on": [
+        "C-LLAMA-ADAPTER",
+        "C-CACHE"
+      ],
+      "contract": "Restore a same-owner known prompt via supported native /completion with a single returned token. Require exact accounting, no truncation, and bounded current/previous prompt lengths. Include normalization cost in measured endpoint latency; do not widen the exact-token cache guard to guess unseen generated continuation."
     }
   ],
   "milestones": [

@@ -25,5 +25,7 @@
   "minimal_terminal": "alio terminal",
   "verify_opencode": "python3 -B tests/verify_opencode.py",
   "model_selection": "Use /models in OpenCode; type / to see native commands.",
-  "verify_output_budget": "python3 -B tests/verify_output_budget.py"
+  "verify_output_budget": "python3 -B tests/verify_output_budget.py",
+  "verify_long_prefix": "alio verify --long-prefix --output evidence/long-prefix-coding.json",
+  "verify_opencode_reuse": "python3 -B tests/verify_opencode.py --require-cache-reuse"
 }

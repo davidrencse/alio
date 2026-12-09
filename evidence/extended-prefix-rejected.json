@@ -5,5 +5,11 @@
   "observed_error_type": "RemoteDisconnected",
   "stage": "warmup",
   "decision": "Restore the verified 2.6K and 7K calibration cases. Larger prompts use fresh prefill. No long-prefix speedup is claimed.",
-  "resource_budget_unchanged": true
+  "resource_budget_unchanged": true,
+  "resolution": {
+    "evidence": "evidence/live-optimization.json",
+    "transport_fix": "Tokenizer/detokenizer use fresh authenticated native transports instead of an idle reused connection.",
+    "current_calibration_max_prompt_tokens": 14014,
+    "streaming_reuse_fix": "Bounded native prompt normalization preserves exact cache accounting across generated continuations."
+  }
 }

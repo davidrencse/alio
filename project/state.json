@@ -84,12 +84,12 @@
     }
   ],
   "next_task": {
-    "task": "Run a bounded long-running stability soak and broader coding fixtures on the pinned runtime, investigate failed larger-prefix calibration, and complete fresh-machine install and rollback fault injection before general production acceptance.",
+    "task": "Run a bounded multi-session stability soak and broader coding-quality checks, then evaluate longer-prefix and new decode candidates only through matched correctness/performance gates.",
     "files": [
-      "OPERATIONS.rst",
-      "project/state.json",
       "alio/service.py",
-      "scripts/install.py"
+      "evidence/live-optimization.json",
+      "tests/verify_opencode.py",
+      "OPERATIONS.rst"
     ]
   },
   "accepted_evidence_at_utc": "2026-12-08T17:41:27.248639+00:00",
@@ -226,6 +226,17 @@
         "evidence/usability-hardening.json",
         "evidence/usability-routing.json"
       ]
+    },
+    "V6-PERF-03": {
+      "status": "passed_scoped",
+      "tests": 75,
+      "failures": 0,
+      "evidence": [
+        "evidence/long-prefix-coding.json",
+        "evidence/opencode-coding.json",
+        "evidence/live-optimization.json"
+      ],
+      "scope": "Measured ~10K synthetic coding replay plus actual disposable OpenCode read/edit with native reuse required. No universal speedup or faster decode claim."
     }
   },
   "last_accepted_milestone": "M3",
@@ -270,7 +281,7 @@
       "evidence": "evidence/m4-microbatch.json"
     }
   },
-  "completed_increment": "Independent usability audit, deterministic private OpenCode routing, immutable model selection, responsive terminal fallback, and failure-safe configuration/installer preflight",
+  "completed_increment": "Extended verified prefix reuse to ~14K, fixed expired tokenizer connections, and validated native prompt normalization for real streaming tool turns",
   "local_opencode_integration": {
     "status": "verified_scoped",
     "default_model": "alio/qwen3.5-9b-abliterated",
@@ -292,20 +303,29 @@
           {
             "prompt_tokens": 2618,
             "cached_tokens": 2614,
-            "cold_prefill_ms": 3461.339,
-            "cached_prefill_ms": 52.228,
+            "cold_prefill_ms": 3481.063,
+            "cached_prefill_ms": 51.483,
             "passed": true
           },
           {
             "prompt_tokens": 7018,
             "cached_tokens": 7014,
-            "cold_prefill_ms": 9287.53,
-            "cached_prefill_ms": 55.317,
+            "cold_prefill_ms": 9370.16,
+            "cached_prefill_ms": 54.283,
+            "passed": true
+          },
+          {
+            "prompt_tokens": 14014,
+            "cached_tokens": 14010,
+            "cold_prefill_ms": 19606.769,
+            "cached_prefill_ms": 59.383,
             "passed": true
           }
-        ]
+        ],
+        "rejected_cases": []
       },
-      "long_prompt_policy": "Fresh prefill above calibrated maximum; larger calibration failed with RemoteDisconnected and was rejected."
+      "long_prompt_policy": "Fresh prefill when either previous or current prompt exceeds the maximum validated calibration case. Same trusted owner and at least 2048 exact matching tokens are required.",
+      "generated_continuation_policy": "Normalize previous native prompt through a bounded one-token native completion, validate its known sequence, then retain the strict exact-prefix cache-counter guard."
     },
     "other_models": "Ollama entries remain selectable through their own backend and are not claimed to use ALIO optimizations.",
     "input_limit": 24576,
@@ -324,8 +344,8 @@
     "persistence": "Conversation history lives only in terminal process memory. Native idle sleep is enabled; disk cache persistence is disabled.",
     "limitations": [
       "Thinking-mode smoke produced an empty answer. Explicit --no-thinking is verified only on synthetic fixtures.",
-      "The default OpenCode configuration is unchanged. Other Ollama formats are not optimized by this service.",
-      "A dedicated gateway overhead benchmark, broader coding correctness and long-running stability remain outstanding."
+      "A dedicated gateway overhead benchmark, broader coding correctness and long-running stability remain outstanding.",
+      "Ollama-format models remain on their own backend; only the pinned GGUF uses this ALIO service."
     ]
   },
   "release_status": "verified_local_preview",
@@ -333,7 +353,7 @@
     "Multi-day unattended stability soak",
     "Broad coding-quality evaluation",
     "Fresh-machine installation and rollback fault injection",
-    "Large-prefix native transport failure investigation",
+    "Long-context quality and stability beyond the validated ~14K prefix range",
     "CUDA, Windows and MLX portability"
   ],
   "publication": {

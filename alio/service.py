@@ -25,7 +25,7 @@ GENERATION_LIMIT = 8192
 REQUEST_BYTES = 1 << 20
 RESPONSE_BYTES = 4 << 20
 MIN_PREFIX = 2048
-MAX_OPTIMIZED_PROMPT = 8192
+MAX_OPTIMIZED_PROMPT = 16384
 REQUEST_SECONDS = 600
 SESSION_HEADERS = ("x-opencode-session-id", "x-opencode-session", "x-session-id")
 
@@ -66,7 +66,8 @@ def chat_request(body: dict[str, Any]) -> dict[str, Any]:
         if content is not None and not isinstance(content, (str, list)):
             raise ValueError("Invalid message content")
     if any(field in body for field in ("prompt", "cache_prompt", "id_slot", "n_predict", "chat_template",
-                                       "lora", "media", "attachments", "cache_reuse")):
+                                       "lora", "media", "attachments", "cache_reuse", "verbose",
+                                       "return_tokens", "response_fields")):
         raise ValueError("Unsupported native override on the chat endpoint")
     choices = body.get("n", 1)
     if type(choices) is not int or choices != 1:
@@ -98,38 +99,79 @@ def erase_slot(native: LlamaSession) -> None:
         raise ValueError("Native slot erasure was not confirmed")
 
 
-def warmup_calibration(native: LlamaSession) -> dict[str, Any]:
+def request_token_evidence(body: dict[str, Any]) -> None:
+    body.update({"verbose": True, "return_tokens": True, "response_fields": ["tokens"]})
+
+
+
+def restore_prompt(native: LlamaSession, tokens: list[int]) -> list[int]:
+    result = native.native_json("/completion", {
+        "prompt": tokens, "n_predict": 1, "temperature": 0, "seed": 42,
+        "cache_prompt": True, "return_tokens": True,
+        "response_fields": ["tokens", "truncated", "timings"],
+    })
+    timing = result.get("timings", {})
+    generated = result.get("tokens")
+    cached = timing.get("cache_n")
+    processed = timing.get("prompt_n")
+    if (not valid_tokens(generated) or len(generated) != 1 or timing.get("predicted_n") != 1
+            or type(cached) is not int or not 0 <= cached <= len(tokens)
+            or type(processed) is not int or cached + processed != len(tokens)
+            or result.get("truncated") is not False):
+        raise ValueError("Native prefix normalization did not match the known token sequence")
+    return tokens + generated
+
+def calibration_case(native: LlamaSession, expected_tokens: int) -> dict[str, Any]:
     source = "def square(x):\n    return x * x\n\n"
+    repetitions = expected_tokens * 16 // len(native.tokenize(source * 16, add_special=False))
+    body = {
+        "model": MODEL_ID, "max_tokens": 16, "temperature": 0, "seed": 42,
+        "chat_template_kwargs": {"enable_thinking": False},
+        "messages": [{"role": "user", "content": source * repetitions +
+                      "\nReply with exactly the word READY and no explanation."}],
+    }
+    tokens = prompt_tokens(native, body)
+    if not MIN_PREFIX <= len(tokens) <= MAX_OPTIMIZED_PROMPT:
+        raise ValueError("Calibration prompt is outside the bounded token range")
+    measures = []
+    request_token_evidence(body)
+    for reuse in (False, True):
+        response = native.native_json("/v1/chat/completions", {**body, "cache_prompt": reuse})
+        message = response["choices"][0]["message"]
+        timing = response["timings"]
+        raw = response.get("__verbose", {}).get("tokens")
+        if not valid_tokens(raw) or len(raw) != timing.get("predicted_n"):
+            raise ValueError("Native generated-token evidence is unavailable")
+        measures.append((message.get("content"), timing))
+    cold, warm = measures
+    valid = (
+        isinstance(cold[0], str) and cold[0].strip().upper() == "READY" and cold[0] == warm[0] and
+        cold[1]["cache_n"] == 0 and 0 < warm[1]["cache_n"] <= len(tokens) and
+        cold[1]["prompt_n"] == warm[1]["prompt_n"] + warm[1]["cache_n"] == len(tokens) and
+        warm[1]["prompt_ms"] < cold[1]["prompt_ms"] * 0.85
+    )
+    erase_slot(native)
+    return {"prompt_tokens": len(tokens), "cached_tokens": warm[1]["cache_n"],
+            "cold_prefill_ms": cold[1]["prompt_ms"],
+            "cached_prefill_ms": warm[1]["prompt_ms"], "passed": valid}
+
+
+def warmup_calibration(native: LlamaSession) -> dict[str, Any]:
     observations = []
-    for expected_tokens in (2600, 7000):
-        repetitions = expected_tokens * 16 // len(native.tokenize(source * 16, add_special=False))
-        body = {
-            "model": MODEL_ID, "max_tokens": 16, "temperature": 0, "seed": 42,
-            "chat_template_kwargs": {"enable_thinking": False},
-            "messages": [{"role": "user", "content": source * repetitions +
-                          "\nReply with exactly the word READY and no explanation."}],
-        }
-        tokens = prompt_tokens(native, body)
-        if not MIN_PREFIX <= len(tokens) <= MAX_OPTIMIZED_PROMPT:
-            return {"enabled": False, "reason": "calibration_prompt_outside_bounds"}
-        measures = []
-        for reuse in (False, True):
-            response = native.native_json("/v1/chat/completions", {**body, "cache_prompt": reuse})
-            message = response["choices"][0]["message"]
-            timing = response["timings"]
-            measures.append((message.get("content"), timing))
-        cold, warm = measures
-        valid = (
-            isinstance(cold[0], str) and cold[0].strip().upper() == "READY" and cold[0] == warm[0] and
-            cold[1]["cache_n"] == 0 and 0 < warm[1]["cache_n"] <= len(tokens) and
-            cold[1]["prompt_n"] == warm[1]["prompt_n"] + warm[1]["cache_n"] == len(tokens) and
-            warm[1]["prompt_ms"] < cold[1]["prompt_ms"] * 0.85
-        )
-        observations.append({"prompt_tokens": len(tokens), "cached_tokens": warm[1]["cache_n"],
-                             "cold_prefill_ms": cold[1]["prompt_ms"],
-                             "cached_prefill_ms": warm[1]["prompt_ms"], "passed": valid})
-        erase_slot(native)
-    return {"enabled": all(row["passed"] for row in observations), "cases": observations}
+    rejected = []
+    for expected_tokens in (2600, 7000, 14000):
+        try:
+            observation = calibration_case(native, expected_tokens)
+        except (OSError, ValueError, KeyError, http.client.HTTPException) as error:
+            erase_slot(native)
+            rejected.append({"target_tokens": expected_tokens, "error_type": type(error).__name__})
+            break
+        if not observation["passed"]:
+            rejected.append({"target_tokens": expected_tokens, "reason": "correctness_or_performance_gate",
+                             "measurement": observation})
+            break
+        observations.append(observation)
+    return {"enabled": bool(observations), "cases": observations, "rejected_cases": rejected}
 
 
 class ServiceState:
@@ -159,7 +201,16 @@ class ServiceState:
         tokens = prompt_tokens(self.native, body) if owner and self.calibration["enabled"] else []
         common = shared_prefix(self.tokens, tokens) if owner and owner == self.owner else 0
         validated_max = max((case["prompt_tokens"] for case in self.calibration.get("cases", [])), default=0)
-        reusable = common if MIN_PREFIX <= common and len(tokens) <= validated_max else 0
+        reusable = common if MIN_PREFIX <= common and max(len(tokens), len(self.tokens)) <= validated_max else 0
+        if reusable:
+            try:
+                normalized = restore_prompt(self.native, self.tokens)
+                reusable = shared_prefix(normalized, tokens)
+            except (OSError, ValueError, KeyError, http.client.HTTPException) as error:
+                self.calibration = {**self.calibration, "enabled": False,
+                                    "reason": "native_prefix_restore_failed", "error_type": type(error).__name__}
+                erase_slot(self.native)
+                reusable = 0
         self.owner = None
         self.tokens = []
         self.dirty = True
@@ -174,7 +225,11 @@ class ServiceState:
             self.owner = owner
             self.tokens = tokens
         elif reusable:
-            self.calibration = {**self.calibration, "enabled": False, "reason": "invalid_native_cache_counter"}
+            self.calibration = {**self.calibration, "enabled": False, "reason": "invalid_native_cache_counter",
+                                "counter_mismatch": {"proven_prefix_tokens": reusable,
+                                                     "observed_cached_tokens": cached,
+                                                     "current_prompt_tokens": len(tokens),
+                                                     "native_processed_tokens": timings.get("prompt_n")}}
         self.completed += 1
         self.scoped_requests += int(owner is not None)
         self.cache_requests += int(reusable > 0)
@@ -311,6 +366,9 @@ def request_handler(state: ServiceState) -> type[BaseHTTPRequestHandler]:
                                 raise ValueError("Native response exceeded the configured limit")
                             reply = json_object(data)
                             timings = reply.get("timings", {})
+                            if not isinstance(timings, dict):
+                                raise ValueError("Native timing metadata must be an object")
+                            reply.pop("__verbose", None)
                             sent = True
                             self.send_json(200, reply)
                     state.finish(owner, tokens, cache, timings if isinstance(timings, dict) else {})
@@ -353,13 +411,17 @@ def request_handler(state: ServiceState) -> type[BaseHTTPRequestHandler]:
                 total += len(line)
                 if len(line) > REQUEST_BYTES or total > RESPONSE_BYTES:
                     raise ValueError("Native stream exceeded the response limit")
-                self.wfile.write(line)
                 if line.startswith(b"data:"):
                     content = line[5:].strip()
                     if content == b"[DONE]":
+                        self.wfile.write(line)
                         self.wfile.write(b"\n")
                         return timings
                     event = json_object(content)
+                    private = "__verbose" in event
+                    event.pop("__verbose", None)
+                    if private:
+                        line = b"data: " + json.dumps(event, separators=(',', ':')).encode() + b"\n"
                     choices = event.get("choices", [])
                     if choices and isinstance(choices[0], dict):
                         delta = choices[0].get("delta", {})
@@ -379,6 +441,7 @@ def request_handler(state: ServiceState) -> type[BaseHTTPRequestHandler]:
                     timing = event.get("timings")
                     if isinstance(timing, dict):
                         timings.update(timing)
+                self.wfile.write(line)
             raise ValueError("Native stream ended before completion")
 
     return Handler

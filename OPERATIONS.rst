@@ -49,8 +49,8 @@ Remaining production work
 -------------------------
 
 An unattended multi-day soak, broader coding evaluation, dependency version
-lifecycle, fresh-machine install and rollback fault injection, larger-prefix
-transport debugging, and CUDA/MLX portability remain outstanding. There is no
+lifecycle, fresh-machine install and rollback fault injection, long-context
+quality evaluation, and CUDA/MLX portability remain outstanding. There is no
 published general availability, quality-equivalence or universal speedup claim.
 
 Output truncation recovery
@@ -85,3 +85,18 @@ write fails, earlier writes are restored. Installer preflight rejects malformed
 source and unexpected LaunchAgent execution before replacing the runtime. Launcher,
 manifest and LaunchAgent writes use atomic file replacement. This covers tested
 validation and I/O failures; it is not a multi-file power-loss transaction.
+
+Validated streaming prefix normalization
+----------------------------------------
+
+The pinned native chat stream does not expose every generated token ID. Before
+reusing a streaming slot, ALIO therefore establishes a known prefix through a
+single-token native completion of the previous prompt. It validates returned
+token IDs, cache/processed counts and non-truncation, then checks the next actual
+request against the known exact sequence. Failure disables reuse and clears the
+unproven state. No sampled-token guessing, disk checkpoint, precision change or
+new model copy is involved. All reported endpoint latency includes this step.
+
+Startup calibration grows through about 2.6K, 7K and 14K prompt tokens. If a larger
+case fails, only earlier successful cases remain eligible. A checkpoint-allocation
+violation still disables reuse entirely. Larger prompts use fresh prefill.

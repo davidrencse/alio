@@ -33,10 +33,10 @@ def status(client: TerminalClient) -> dict[str, Any]:
         return json.loads(response.read())
 
 
-def execute(key_file: Path, port: int) -> dict[str, Any]:
+def execute(key_file: Path, port: int, long_prefix: bool = False) -> dict[str, Any]:
     client = TerminalClient(key_file.expanduser(), port, timeout=45)
     startup = status(client)
-    source = 'def identity(x):\n    return x\n\n' * 300
+    source = 'def identity(x):\n    return x\n\n' * (1100 if long_prefix else 300)
     prompt = source + '\nWrite only a Python function named square taking x and returning x multiplied by x. No Markdown.'
     messages = [{'role': 'user', 'content': prompt}]
     expected = 'def square(x):\n    return x * x\n'
@@ -100,6 +100,9 @@ def execute(key_file: Path, port: int) -> dict[str, Any]:
             'comparison': 'Same unmodified native runtime, fresh session prefill versus exact-prefix reuse through ALIO. Not a separate gateway-overhead benchmark.',
             'rows': rows, 'deterministic_outputs_equal': outputs_match, 'cache_counters_valid': reuse_valid,
             'median_fresh_prefill_ms': cold_ms, 'median_cached_prefill_ms': warm_ms,
+            'median_fresh_request_seconds': statistics.median(row['elapsed_seconds'] for row in cold),
+            'median_cached_request_seconds': statistics.median(row['elapsed_seconds'] for row in warm),
+            'long_prefix_fixture': long_prefix,
             'prefill_reduction_fraction': 1 - warm_ms / cold_ms,
             'growing_conversation': {'function_ast_correct': growing_correct, 'timings': growing.timings},
             'cross_session_isolation': isolation,
