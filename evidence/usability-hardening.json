@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "status": "passed_scoped",
+  "completed_at_utc": "2026-12-09T01:59:31.721041+00:00",
+  "unit_tests": 68,
+  "unit_failures": 0,
+  "unit_command": "python3 -B -m unittest discover -s tests -q",
+  "independent_usability_agent": {
+    "findings_fixed": [
+      "Concurrent launches overwrote selected-model config",
+      "Inactive cursor invalid after refresh",
+      "Shared OpenCode server ignored selected config",
+      "Malformed health schema crashed callers",
+      "Small terminal hid controls or selected row",
+      "Unsupported cursor/color capabilities aborted dashboard"
+    ],
+    "tui_tests": 14,
+    "concurrent_selection_requests": 20,
+    "concurrent_selection_workers": 6
+  },
+  "root_audit": {
+    "findings_fixed": [
+      "Malformed later config could leave earlier files migrated",
+      "Later write failure could leave partial config migration",
+      "Invalid LaunchAgent or source was parsed after replacing runtime",
+      "Installer wrote launcher in place",
+      "Resume accepted option-like invalid session IDs"
+    ],
+    "fault_injection": [
+      "batch validation failure",
+      "later config write failure with rollback",
+      "atomic executable replacement failure",
+      "malformed source and LaunchAgent preflight"
+    ]
+  },
+  "live_terminal": {
+    "columns": 48,
+    "rows": 14,
+    "models_loaded": true,
+    "sessions_loaded": true,
+    "help_visible": true,
+    "quit_visible": true,
+    "clean_exit_code": 0
+  },
+  "native_routing_evidence": "evidence/usability-routing.json",
+  "scope": "Control-plane, routing, terminal behavior and deployment preflight. No inference service was restarted or extra model workload run. Does not certify multi-day stability or general coding quality."
+}

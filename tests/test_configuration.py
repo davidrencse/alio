@@ -50,3 +50,62 @@ class ProviderBudgetTests(unittest.TestCase):
         document['compaction'] = {'auto': False, 'buffer': '20%', 'keep': {'tokens': 5000}}
         align_provider(document)
         self.assertEqual(document['compaction'], {'auto': False, 'buffer': '20%', 'keep': {'tokens': 5000}})
+
+    def test_invalid_nested_fields_leave_document_unchanged(self):
+        for field in ('limit', 'compatibility', 'body'):
+            document = {'providers': {'alio': {'models': {MODEL_ID: {field: None}}}}}
+            before = json.dumps(document)
+            with self.assertRaises(ValueError):
+                align_provider(document)
+            self.assertEqual(json.dumps(document), before)
+
+    def test_batch_migration_validates_all_files_before_writing(self):
+        from alio.configuration import migrate_installed
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            first = home / '.config/opencode/opencode.json'
+            first.parent.mkdir(parents=True)
+            original = json.dumps({'providers': {'alio': {'models': {MODEL_ID: {}}}}})
+            first.write_text(original)
+            second = home / '.local/state/alio/opencode-managed.json'
+            second.parent.mkdir(parents=True)
+            second.write_text('{invalid')
+            with self.assertRaises(ValueError):
+                migrate_installed(home)
+            self.assertEqual(first.read_text(), original)
+
+    def test_batch_write_failure_restores_previously_written_files(self):
+        from unittest.mock import patch
+        from alio.configuration import migrate_installed, replace_private
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            first = home / '.config/opencode/opencode.json'
+            first.parent.mkdir(parents=True)
+            original = json.dumps({'providers': {'alio': {'models': {MODEL_ID: {}}}}})
+            first.write_text(original)
+            second = home / '.local/state/alio/opencode-managed.json'
+            second.parent.mkdir(parents=True)
+            second.write_text(original)
+            def write(path, content):
+                if path == second:
+                    raise OSError('injected write failure')
+                replace_private(path, content)
+            with patch('alio.configuration.replace_private', side_effect=write):
+                with self.assertRaises(OSError):
+                    migrate_installed(home)
+            self.assertEqual(first.read_text(), original)
+            self.assertEqual(second.read_text(), original)
+
+    def test_failed_atomic_executable_write_preserves_previous_bytes(self):
+        from unittest.mock import patch
+        from alio.configuration import replace_private
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'launcher'
+            path.write_bytes(b'original')
+            with patch('alio.configuration.os.replace', side_effect=OSError('injected failure')):
+                with self.assertRaises(OSError):
+                    replace_private(path, b'new', mode=0o755)
+            self.assertEqual(path.read_bytes(), b'original')
+            self.assertEqual(list(path.parent.iterdir()), [path])
+            replace_private(path, b'new', mode=0o755)
+            self.assertEqual(path.stat().st_mode & 0o777, 0o755)

@@ -27,3 +27,14 @@ extended the service deadline to 600 seconds, removed stale body-level output
 limits, and retained explicit user compaction settings while supplying defaults
 for a constrained local context. Added a synthetic long-response regression check
 and generated-token/requested-budget telemetry.
+
+Usability and deployment regression fixes
+----------------------------------------
+
+An independent usability audit reproduced concurrent model-selection overwrites,
+a refresh cursor error and ignored selection overlays with a shared native server.
+Fixed those paths, malformed status handling, small-terminal controls and terminal
+capability fallback. Added deterministic private-server routing, session-ID
+validation, batch configuration prevalidation and rollback, and installer preflight
+with atomic executable/configuration writes. Executable evidence is recorded in
+evidence/usability-hardening.json and evidence/usability-routing.json.

@@ -1,0 +1,15 @@
+{
+  "scope": "Read-only native OpenCode configuration loading; no inference or edits",
+  "probes": [
+    {
+      "model": "alio/qwen3.5-9b-abliterated",
+      "private_server_exit": 0,
+      "selection_config_recognized": true
+    },
+    {
+      "model": "ollama/qwen3.5-9b-32k",
+      "private_server_exit": 0,
+      "selection_config_recognized": true
+    }
+  ]
+}

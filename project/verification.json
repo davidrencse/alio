@@ -120,6 +120,16 @@
       "command": "python3 -B tests/verify_output_budget.py",
       "evidence": "evidence/output-budget.json",
       "pass": "A bounded synthetic structured completion generates more than 2048 tokens, produces the exact 1400-item JSON fixture, ends with stop and the stream completion marker, under the 8192-token budget and 600-second deadline."
+    },
+    {
+      "id": "V6-UX-02",
+      "command": "python3 -B -m unittest discover -s tests -q; installed alio PTY at 48x14; private OpenCode debug config probes",
+      "pass": "Concurrent selections preserve distinct immutable configs, refresh clamps both cursors, private native server recognizes selected config, terminal controls remain usable with capability failures, and config/installer validation and injected failures preserve previous files.",
+      "evidence": [
+        "evidence/usability-hardening.json",
+        "evidence/usability-routing.json"
+      ],
+      "scope": "No inference or multi-day stability claim."
     }
   ],
   "methodology": {

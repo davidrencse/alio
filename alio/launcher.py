@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -11,12 +12,17 @@ def invocation(arguments: list[str]) -> list[str]:
     if arguments and arguments[0] == 'resume':
         if len(arguments) > 2:
             raise ValueError('Use alio resume [session-id]')
-        return ['opencode', '--session', arguments[1]] if len(arguments) == 2 else ['opencode', '--continue']
-    if arguments and arguments[0] in ('new', 'reset', 'clear'):
+        if len(arguments) == 2 and not re.fullmatch(r'ses_[A-Za-z0-9_\-]{1,160}', arguments[1]):
+            raise ValueError('Supply a session ID from alio session list')
+        arguments = ['--session', arguments[1]] if len(arguments) == 2 else ['--continue']
+    elif arguments and arguments[0] in ('new', 'reset', 'clear'):
         if len(arguments) != 1:
             raise ValueError('Use alio new to open a fresh session')
-        return ['opencode']
-    return ['opencode', *arguments]
+        arguments = []
+    options = arguments[:arguments.index('--')] if '--' in arguments else arguments
+    explicit_server = any(argument in ('--standalone', '--server') or argument.startswith('--server=')
+                          for argument in options)
+    return ['opencode', *([] if explicit_server else ['--standalone']), *arguments]
 
 
 def main() -> int:
@@ -32,6 +38,7 @@ def main() -> int:
         print('alio verify           Run the scoped synthetic terminal verification')
         print('alio status           Show local service health without conversation content')
         print('alio restart          Restart an idle local service')
+        print('OpenCode uses a private server so model selection is honored. Explicit --server overrides it.')
         print('Other arguments are passed to OpenCode. Use /models inside OpenCode to switch models.')
         return 0
     if arguments and arguments[0] in ('terminal', 'verify'):
@@ -75,5 +82,9 @@ def main() -> int:
         return 1
     os.environ['OPENCODE_CONFIG'] = str(config)
     command[0] = executable
-    os.execv(executable, command)
+    try:
+        os.execv(executable, command)
+    except OSError:
+        print('ALIO could not start OpenCode. Check that its executable is available.', file=sys.stderr)
+        return 1
     return 1

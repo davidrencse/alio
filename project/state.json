@@ -217,6 +217,15 @@
       ],
       "scope": "Harmless schema-constrained JSON completion exceeding the old 2048-token cap; no reproduction of the user task.",
       "tests": 50
+    },
+    "V6-UX-02": {
+      "status": "passed_scoped",
+      "tests": 68,
+      "failures": 0,
+      "evidence": [
+        "evidence/usability-hardening.json",
+        "evidence/usability-routing.json"
+      ]
     }
   },
   "last_accepted_milestone": "M3",
@@ -261,7 +270,7 @@
       "evidence": "evidence/m4-microbatch.json"
     }
   },
-  "completed_increment": "Fix OpenCode truncation by aligning persisted output budgets, request deadlines and small-window compaction defaults",
+  "completed_increment": "Independent usability audit, deterministic private OpenCode routing, immutable model selection, responsive terminal fallback, and failure-safe configuration/installer preflight",
   "local_opencode_integration": {
     "status": "verified_scoped",
     "default_model": "alio/qwen3.5-9b-abliterated",
@@ -300,7 +309,8 @@
     },
     "other_models": "Ollama entries remain selectable through their own backend and are not claimed to use ALIO optimizations.",
     "input_limit": 24576,
-    "request_deadline_seconds": 600
+    "request_deadline_seconds": 600,
+    "client_server_mode": "Private OpenCode server per launcher invocation unless explicitly overridden; ALIO inference backend remains shared and bounded."
   },
   "terminal_integration": {
     "status": "verified_scoped",

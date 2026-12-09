@@ -64,3 +64,24 @@ Reload OpenCode configuration and reselect the ALIO model or reopen the client
 after migration. A long-response limit is finite; repeated or unbounded model
 output can still exhaust it. Existing partially edited files are not repaired
 automatically by changing token limits.
+
+Independent usability audit
+--------------------------
+
+The launcher uses a private OpenCode server unless --server or --standalone was
+explicitly supplied. This prevents a shared background server from ignoring the
+selected configuration. Session storage remains OpenCode's own storage. The
+inference backend remains the same bounded ALIO service; no extra model copy is
+loaded merely by selecting a model or opening metadata catalogs.
+
+Model selection snapshots are immutable, private and addressed by configuration
+content. Concurrent choices cannot overwrite one another. Identical choices
+reuse the same snapshot. These files contain configuration and key-file references,
+not chat history or embedded bearer tokens. They remain available for native
+configuration watchers. A new configuration version produces a new snapshot.
+
+Migration validates all candidate configurations before changing any. If a later
+write fails, earlier writes are restored. Installer preflight rejects malformed
+source and unexpected LaunchAgent execution before replacing the runtime. Launcher,
+manifest and LaunchAgent writes use atomic file replacement. This covers tested
+validation and I/O failures; it is not a multi-file power-loss transaction.

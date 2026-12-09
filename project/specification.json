@@ -105,6 +105,12 @@
       "id": "ALIO-604",
       "milestone": "M6",
       "criterion": "Integrate the authenticated ALIO endpoint as an OpenCode local provider with session isolation and bounded request admission. Provide an alio launcher for native OpenCode sessions, resume, new/reset/clear, model listing, and fallback terminal access. Validate actual model answers and a disposable-file read/edit task before changing the default."
+    },
+    {
+      "id": "ALIO-605",
+      "milestone": "M6",
+      "criterion": "Honor each selected model despite an existing OpenCode server; preserve concurrent launch configurations; keep terminal selection/help/quit valid during resize/refresh and malformed health data; validate deployment inputs before replacement and roll back prior config writes on later write failure.",
+      "verification": "V6-UX-02"
     }
   ],
   "research_backlog": [
